@@ -385,12 +385,15 @@ static NSString *getPlaylistTitleFromHierarchy(UIView *sourceView) {
 }
 
 static BOOL isValidPlaylistBrowseID(NSString *value) {
-    if (![value isKindOfClass:[NSString class]] || value.length == 0) return NO;
-    NSString *upper = [value uppercaseString];
-    return [upper hasPrefix:@"VL"] || [upper hasPrefix:@"VM"] ||
-           [upper hasPrefix:@"PL"] || [upper hasPrefix:@"OL"] ||
-           [upper hasPrefix:@"RD"] || [upper hasPrefix:@"UU"] ||
-           [upper hasPrefix:@"FL"] || [upper hasPrefix:@"LL"];
+    if (![value isKindOfClass:[NSString class]] || value.length < 2 || value.length > 128) return NO;
+    static NSRegularExpression *regex;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        regex = [NSRegularExpression regularExpressionWithPattern:
+            @"^(?:VL)?(?:PL[A-Za-z0-9_-]{10,}|OLAK5uy_[A-Za-z0-9_-]{10,}|RD[A-Za-z0-9_-]{10,}|UU[A-Za-z0-9_-]{10,})$|^MPREb_[A-Za-z0-9_-]{6,}$"
+                                                          options:0 error:nil];
+    });
+    return [regex numberOfMatchesInString:value options:0 range:NSMakeRange(0, value.length)] > 0;
 }
 
 // Forward declaration: the playlist debug logger is defined below.
@@ -913,13 +916,13 @@ static NSArray<NSDictionary *> *extractPlaylistTracks(NSString *playlistId) {
         return tracks;
     }
 
-    // A normal public playlist uses VL + PL... as its InnerTube browseId.
-    // Do not prefix an ID that is already a browseId.
+    // Mixes use the /next endpoint; ordinary playlists and albums use /browse.
+    BOOL isMix = [playlistId hasPrefix:@"RD"] || [playlistId hasPrefix:@"VLRD"];
     NSString *browseId = playlistId;
     if ([[browseId uppercaseString] hasPrefix:@"PL"])
         browseId = [@"VL" stringByAppendingString:browseId];
-
-    NSURL *url = [NSURL URLWithString:@"https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"];
+    NSString *endpoint = isMix ? @"next" : @"browse";
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://music.youtube.com/youtubei/v1/%@?prettyPrint=false", endpoint]];
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration ephemeralSessionConfiguration];
     configuration.timeoutIntervalForRequest = 20.0;
     configuration.timeoutIntervalForResource = 30.0;
@@ -957,7 +960,13 @@ static NSArray<NSDictionary *> *extractPlaylistTracks(NSString *playlistId) {
     while (page < 100) {
         NSMutableDictionary *body = [@{@"context": context} mutableCopy];
         if (continuation.length) body[@"continuation"] = continuation;
-        else body[@"browseId"] = browseId;
+        else if (isMix) {
+            NSString *mixId = [playlistId hasPrefix:@"VL"] ? [playlistId substringFromIndex:2] : playlistId;
+            body[@"playlistId"] = mixId;
+            body[@"isAudioOnly"] = @YES;
+        } else {
+            body[@"browseId"] = browseId;
+        }
 
         NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
         request.HTTPMethod = @"POST";
@@ -1011,7 +1020,11 @@ static NSArray<NSDictionary *> *extractPlaylistTracks(NSString *playlistId) {
         }
 
         NSMutableArray *pageItems = [NSMutableArray array];
-        if (page == 0) {
+        if (page == 0 && isMix) {
+            // Mix responses expose their tracks through the player/playlist panel.
+            extractPlaylistTracksFromItems(json, tracks, seenVideoIDs, 0);
+            [pageItems addObject:json];
+        } else if (page == 0) {
             // Initial playlist page: only parse the actual playlist shelf.
             NSMutableArray<NSArray *> *shelves = [NSMutableArray array];
             collectPlaylistShelfContents(json, shelves, 0);
@@ -1628,3 +1641,4 @@ static NSArray<NSDictionary *> *extractPlaylistTracks(NSString *playlistId) {
     }
 }
 %end
+
