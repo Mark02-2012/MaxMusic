@@ -568,7 +568,7 @@ static NSString *extractPlaylistIdFromObject(id obj, NSMutableSet *visited, NSUI
     } else if ([obj isKindOfClass:[UIView class]]) {
         UIView *view = (UIView *)obj;
 
-        if (class_getInstanceVariable([view class], @"_controller") != NULL) {
+        if (class_getInstanceVariable([view class], "_controller") != NULL) {
             id controller = [view valueForKey:@"_controller"];
             NSString *found = extractPlaylistIdFromObject(controller, visited, depth + 1);
             if (found) return found;
