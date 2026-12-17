@@ -43,6 +43,7 @@ static __weak id gActivePlayerResponse = nil;
 static __weak id gActivePlayerVC = nil;
 // The download button handler from the last tap; its command names the playlist.
 static __weak id gLastDownloadTapContext = nil;
+static __weak id gLastDownloadTapELMContext = nil;
 // The now-playing screen; its Next button handler skips songs in play-through.
 static __weak id gNowPlayingVC = nil;
 
@@ -1055,7 +1056,7 @@ static NSString *extractPlaylistIdFromELMContext(id context) {
 
 static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
     // Resolve the tapped ELM command through its parent responders before scanning UI objects.
-    NSString *elmPlaylistId = extractPlaylistIdFromELMContext(gLastDownloadTapContext);
+    NSString *elmPlaylistId = extractPlaylistIdFromELMContext(gLastDownloadTapELMContext ?: gLastDownloadTapContext);
     if (elmPlaylistId) {
         YTMU_PLAYLIST_LOG(@"Playlist ID from ELM context: %@", elmPlaylistId);
         return elmPlaylistId;
@@ -1070,7 +1071,7 @@ static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
     }
 
     // The download button's own command is the most reliable source.
-    NSString *fromTap = ytmuPlaylistIdFromTapContext(gLastDownloadTapContext);
+    NSString *fromTap = ytmuPlaylistIdFromTapContext(gLastDownloadTapELMContext ?: gLastDownloadTapContext);
     if (fromTap) {
         YTMU_PLAYLIST_LOG(@"Playlist ID from the download button: %@", fromTap);
         return fromTap;
@@ -3398,6 +3399,14 @@ static NSString *ytmuPlayabilitySummary(id playerData) {
 
     ELMNodeController *node = [self valueForKey:@"_controller"];
     gLastDownloadTapContext = self;
+    gLastDownloadTapELMContext = nil;
+    Ivar contextIvar = class_getInstanceVariable([self class], "_context");
+    if (contextIvar) {
+        const char *contextType = ivar_getTypeEncoding(contextIvar);
+        if (contextType && contextType[0] == '@') gLastDownloadTapELMContext = object_getIvar(self, contextIvar);
+    }
+    if (!gLastDownloadTapELMContext) gLastDownloadTapELMContext = callObjectSelector(self, NSSelectorFromString(@"context"));
+    YTMU_PLAYLIST_LOG(@"ELM context captured: %@", gLastDownloadTapELMContext ? NSStringFromClass([gLastDownloadTapELMContext class]) : @"(nil)");
     UIGestureRecognizer *tapRecognizer = [self valueForKey:@"_tapRecognizer"];
 
     BOOL isDownloadNode = NO;
@@ -3498,7 +3507,7 @@ static NSString *ytmuPlayabilitySummary(id playerData) {
     YTMU_PLAYLIST_LOG(@"---- Playlist download: name='%@' (finding ID...)", playlistName);
     NSString *playlistId = extractPlaylistIdFromHierarchy(sourceView);
     YTMU_PLAYLIST_LOG(@"Playlist ID: %@", playlistId ?: @"(none found)");
-    if (!playlistId) ytmuLogTapContextDiagnostics(gLastDownloadTapContext);
+    if (!playlistId) ytmuLogTapContextDiagnostics(gLastDownloadTapELMContext ?: gLastDownloadTapContext);
 
     MBProgressHUD *hud = [MBProgressHUD showHUDAddedTo:[UIApplication sharedApplication].keyWindow animated:YES];
     hud.mode = MBProgressHUDModeIndeterminate;
