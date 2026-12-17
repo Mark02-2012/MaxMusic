@@ -44,8 +44,13 @@ static __weak id gActivePlayerVC = nil;
 // The download button handler from the last tap; its command names the playlist.
 static __weak id gLastDownloadTapContext = nil;
 static __weak id gLastDownloadTapELMContext = nil;
+static __weak id gLastDownloadTapNode = nil;
 // The now-playing screen; its Next button handler skips songs in play-through.
 static __weak id gNowPlayingVC = nil;
+
+static BOOL isValidPlaylistBrowseID(NSString *value);
+static NSString *ytmuStringOrNil(id value);
+static BOOL ytmuLooksLikeVideoId(NSString *value);
 
 %hook YTMNowPlayingViewController
 - (void)viewDidLoad {
@@ -689,6 +694,123 @@ static NSData *ytmuSerializedMessage(id obj) {
     return [data isKindOfClass:[NSData class]] ? data : nil;
 }
 
+static BOOL ytmuIsMixPlaylistId(NSString *value) {
+    return [value hasPrefix:@"RD"] || [value hasPrefix:@"VLRD"];
+}
+
+static NSString *ytmuPlaylistIdFromModelText(NSString *text) {
+    if (![text isKindOfClass:[NSString class]] || text.length == 0) return nil;
+    static NSRegularExpression *regex;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        regex = [NSRegularExpression regularExpressionWithPattern:
+            @"(?:^|[^A-Za-z0-9_-])((?:VL)?(?:PL[A-Za-z0-9_-]{10,}|OLAK5uy_[A-Za-z0-9_-]{10,}|RD[A-Za-z0-9_-]{10,}|UU[A-Za-z0-9_-]{10,}|LM)|MPREb_[A-Za-z0-9_-]{6,})(?:$|[^A-Za-z0-9_-])"
+                                                          options:0 error:nil];
+    });
+    NSArray<NSTextCheckingResult *> *matches = [regex matchesInString:text options:0 range:NSMakeRange(0, text.length)];
+    NSString *mix = nil;
+    for (NSTextCheckingResult *match in matches) {
+        if (match.numberOfRanges < 2) continue;
+        NSString *candidate = [text substringWithRange:[match rangeAtIndex:1]];
+        if (!isValidPlaylistBrowseID(candidate)) continue;
+        if (ytmuIsMixPlaylistId(candidate)) { if (!mix) mix = candidate; }
+        else return candidate;
+    }
+    return mix;
+}
+
+// elementData is the serialized payload of a concrete ELM renderer. Decode
+// it with the app's generated protobuf classes so playlistId is read from the
+// correct field instead of guessed from any ID-like string in the tap graph.
+static id ytmuParseGPBDataAsClass(NSData *data, NSString *className) {
+    if (![data isKindOfClass:[NSData class]] || data.length == 0) return nil;
+    Class messageClass = NSClassFromString(className);
+    SEL selector = NSSelectorFromString(@"parseFromData:error:");
+    if (!messageClass || ![messageClass respondsToSelector:selector]) return nil;
+    NSMethodSignature *signature = [messageClass methodSignatureForSelector:selector];
+    if (!signature || signature.numberOfArguments != 4) return nil;
+    IMP imp = [messageClass methodForSelector:selector];
+    if (!imp) return nil;
+    NSError *error = nil;
+    id (*parse)(id, SEL, NSData *, NSError **) = (id (*)(id, SEL, NSData *, NSError **))imp;
+    @try { return parse(messageClass, selector, data, &error); }
+    @catch (NSException *exception) { return nil; }
+}
+
+static NSString *ytmuPlaylistIdFromElementData(NSData *data) {
+    static NSArray<NSString *> *rendererClasses;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        rendererClasses = @[
+            @"YTIPlaylistHeaderRenderer",
+            @"YTIPlaylistVideoListRenderer",
+            @"YTIPlaylistPanelRenderer"
+        ];
+    });
+    NSString *mix = nil;
+    for (NSString *className in rendererClasses) {
+        id renderer = ytmuParseGPBDataAsClass(data, className);
+        NSString *candidate = ytmuStringOrNil(callObjectSelector(renderer, NSSelectorFromString(@"playlistId")));
+        if (!isValidPlaylistBrowseID(candidate)) continue;
+        YTMU_PLAYLIST_LOG(@"ELM elementData decoded as %@; playlistId=%@", className, candidate);
+        if (ytmuIsMixPlaylistId(candidate)) { if (!mix) mix = candidate; }
+        else return candidate;
+    }
+    return mix;
+}
+
+static NSString *ytmuPlaylistIdFromRendererObject(id object, NSUInteger depth) {
+    if (!object || depth > 7) return nil;
+    NSString *mix = nil;
+    for (NSString *selectorName in @[@"playlistId", @"browseId"]) {
+        NSString *candidate = ytmuStringOrNil(callObjectSelector(object, NSSelectorFromString(selectorName)));
+        if (!isValidPlaylistBrowseID(candidate)) continue;
+        if (ytmuIsMixPlaylistId(candidate)) { if (!mix) mix = candidate; }
+        else return candidate;
+    }
+
+    NSData *elementData = callObjectSelector(object, NSSelectorFromString(@"elementData"));
+    if ([elementData isKindOfClass:[NSData class]]) {
+        NSString *candidate = ytmuPlaylistIdFromElementData(elementData);
+        if (candidate) {
+            if (ytmuIsMixPlaylistId(candidate)) mix = mix ?: candidate;
+            else return candidate;
+        }
+    }
+
+    NSData *serialized = ytmuSerializedMessage(object);
+    if (serialized) {
+        __block NSString *serializedPlaylist = nil, *serializedMix = nil;
+        ytmuScanProtoIdStrings(serialized, 12, 127, ^(NSString *value, uint8_t tag) {
+            if (!isValidPlaylistBrowseID(value)) return;
+            if (ytmuIsMixPlaylistId(value)) { if (!serializedMix) serializedMix = value; }
+            else if (!serializedPlaylist) serializedPlaylist = value;
+        });
+        if (serializedPlaylist) return serializedPlaylist;
+        mix = mix ?: serializedMix;
+    }
+
+    NSString *modelText = callObjectSelector(object, NSSelectorFromString(@"protoText"));
+    NSString *fromText = ytmuPlaylistIdFromModelText(modelText);
+    if (fromText) {
+        if (ytmuIsMixPlaylistId(fromText)) mix = mix ?: fromText;
+        else return fromText;
+    }
+
+    for (NSString *selectorName in @[
+        @"playlistHeaderRenderer", @"playlistVideoListRenderer", @"playlistPanelRenderer",
+        @"renderer", @"elementRenderer", @"elementEntry", @"element"
+    ]) {
+        id child = callObjectSelector(object, NSSelectorFromString(selectorName));
+        if (!child || child == object) continue;
+        NSString *candidate = ytmuPlaylistIdFromRendererObject(child, depth + 1);
+        if (!candidate) continue;
+        if (ytmuIsMixPlaylistId(candidate)) mix = mix ?: candidate;
+        else return candidate;
+    }
+    return mix;
+}
+
 // Real video IDs are 11 random base64url characters, so they mix cases.
 static BOOL ytmuLooksLikeVideoId(NSString *s) {
     if (s.length != 11) return NO;
@@ -703,10 +825,29 @@ static BOOL ytmuLooksLikeVideoId(NSString *s) {
 
 // The track a list row belongs to: the video ID that appears most often in
 // the row's data (its play command, menu items, like button all name it).
-static NSString *ytmuVideoIdFromCellData(UIView *cell, NSUInteger *outMessages, NSMutableOrderedSet<NSString *> *messageClasses) {
+static NSString *ytmuVideoIdFromCellData(UIView *cell, NSUInteger *outMessages, NSUInteger *outModelTexts, NSMutableOrderedSet<NSString *> *messageClasses) {
     NSCountedSet<NSString *> *votes = [NSCountedSet set];
     NSMutableArray<NSString *> *order = [NSMutableArray array];
     __block NSUInteger messages = 0;
+    __block NSUInteger modelTexts = 0;
+
+    void (^scanText)(NSString *) = ^(NSString *text) {
+        if (![text isKindOfClass:[NSString class]] || text.length == 0) return;
+        static NSRegularExpression *videoIDRegex;
+        static dispatch_once_t regexToken;
+        dispatch_once(&regexToken, ^{
+            videoIDRegex = [NSRegularExpression regularExpressionWithPattern:
+                @"(?:video[_ ]?id|videoId)\\s*[:=]\\s*\\\"([A-Za-z0-9_-]{11})\\\""
+                options:NSRegularExpressionCaseInsensitive error:nil];
+        });
+        for (NSTextCheckingResult *match in [videoIDRegex matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
+            if (match.numberOfRanges < 2) continue;
+            NSString *value = [text substringWithRange:[match rangeAtIndex:1]];
+            if (!ytmuLooksLikeVideoId(value)) continue;
+            if ([votes countForObject:value] == 0) [order addObject:value];
+            [votes addObject:value];
+        }
+    };
 
     void (^scan)(NSData *) = ^(NSData *data) {
         ytmuScanProtoIdStrings(data, 11, 11, ^(NSString *value, uint8_t tag) {
@@ -722,14 +863,25 @@ static NSString *ytmuVideoIdFromCellData(UIView *cell, NSUInteger *outMessages, 
             messages++;
             if (messageClasses.count < 12) [messageClasses addObject:NSStringFromClass([obj class])];
             scan(serialized);
+            NSData *elementData = callObjectSelector(obj, NSSelectorFromString(@"elementData"));
+            if ([elementData isKindOfClass:[NSData class]]) scan(elementData);
+            NSString *protoText = callObjectSelector(obj, NSSelectorFromString(@"protoText"));
+            if (protoText.length > 0) { modelTexts++; scanText(protoText); }
             return NO;
         }
         if ([obj isKindOfClass:[NSData class]]) { scan(obj); return NO; }
+        NSString *protoText = callObjectSelector(obj, NSSelectorFromString(@"protoText"));
+        if (protoText.length > 0) {
+            modelTexts++;
+            if (messageClasses.count < 12) [messageClasses addObject:NSStringFromClass([obj class])];
+            scanText(protoText);
+        }
         if ([obj isKindOfClass:[NSString class]] || [obj isKindOfClass:[NSNumber class]] || [obj isKindOfClass:[UIImage class]]) return NO;
         return YES;
     });
 
     if (outMessages) *outMessages = messages;
+    if (outModelTexts) *outModelTexts = modelTexts;
     NSString *best = nil;
     NSUInteger bestCount = 0;
     for (NSString *candidate in order) {
@@ -797,33 +949,44 @@ static NSString *extractPlaylistIdFromObject(id obj, NSMutableSet *visited, NSUI
 
     if ([obj isKindOfClass:[NSDictionary class]]) {
         NSDictionary *dict = (NSDictionary *)obj;
+        NSString *mix = nil;
 
         for (NSString *key in @[@"playlistId", @"browseId"]) {
             id value = dict[key];
             if ([value isKindOfClass:[NSString class]] && isValidPlaylistBrowseID(value)) {
-                return value;
+                if (ytmuIsMixPlaylistId(value)) mix = mix ?: value;
+                else return value;
             }
         }
 
         for (NSString *key in @[@"browseEndpoint", @"navigationEndpoint", @"endpoint", @"command", @"serviceEndpoint", @"watchEndpoint"]) {
             NSString *found = extractPlaylistIdFromObject(dict[key], visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) mix = mix ?: found;
         }
 
         for (id value in dict.allValues) {
             NSString *found = extractPlaylistIdFromObject(value, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) mix = mix ?: found;
         }
-        return nil;
+        return mix;
     }
 
     if ([obj isKindOfClass:[NSArray class]]) {
+        NSString *mix = nil;
         for (id item in (NSArray *)obj) {
             NSString *found = extractPlaylistIdFromObject(item, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) mix = mix ?: found;
         }
-        return nil;
+        return mix;
     }
+
+    __block NSString *deferredMix = nil;
+    NSString *rendererID = ytmuPlaylistIdFromRendererObject(obj, 0);
+    if (rendererID && !ytmuIsMixPlaylistId(rendererID)) return rendererID;
+    if (rendererID) deferredMix = rendererID;
 
     // (The ivar-walking fallback that used to be here read raw instance
     // variables, including "assign" pointers to freed objects, and crashed
@@ -832,14 +995,17 @@ static NSString *extractPlaylistIdFromObject(id obj, NSMutableSet *visited, NSUI
     for (NSString *selName in @[
         @"playlistId", @"browseId", @"browseEndpoint", @"navigationEndpoint",
         @"endpoint", @"command", @"serviceEndpoint", @"watchEndpoint",
-        @"node", @"data", @"model", @"content", @"renderer", @"playlist",
-        @"response", @"browseResponse", @"sectionListRenderer", @"tabs", @"tabRenderer"
+        @"node", @"controller", @"element", @"elementEntry", @"elementRenderer",
+        @"owningComponent", @"materializedInstance", @"data", @"model", @"content",
+        @"renderer", @"playlist", @"response", @"browseResponse", @"sectionListRenderer",
+        @"tabs", @"tabRenderer"
     ]) {
         SEL sel = NSSelectorFromString(selName);
         if (![obj respondsToSelector:sel]) continue;
         id child = callObjectSelector(obj, sel);
         NSString *found = extractPlaylistIdFromObject(child, visited, depth + 1);
-        if (found) return found;
+        if (found && !ytmuIsMixPlaylistId(found)) return found;
+        if (found) deferredMix = deferredMix ?: found;
     }
 
     if ([obj isKindOfClass:[UIViewController class]]) {
@@ -847,22 +1013,26 @@ static NSString *extractPlaylistIdFromObject(id obj, NSMutableSet *visited, NSUI
         if (gActivePlayerVC && vc == gActivePlayerVC) return nil;
 
         NSString *found = extractPlaylistIdFromObject(vc.view, visited, depth + 1);
-        if (found) return found;
+        if (found && !ytmuIsMixPlaylistId(found)) return found;
+        if (found) deferredMix = deferredMix ?: found;
 
         for (UIViewController *child in vc.childViewControllers) {
             if (gActivePlayerVC && child == gActivePlayerVC) continue;
             found = extractPlaylistIdFromObject(child, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) deferredMix = deferredMix ?: found;
         }
 
         if (vc.presentedViewController) {
             found = extractPlaylistIdFromObject(vc.presentedViewController, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) deferredMix = deferredMix ?: found;
         }
 
         if (vc.parentViewController) {
             found = extractPlaylistIdFromObject(vc.parentViewController, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) deferredMix = deferredMix ?: found;
         }
     } else if ([obj isKindOfClass:[UIView class]]) {
         UIView *view = (UIView *)obj;
@@ -870,22 +1040,25 @@ static NSString *extractPlaylistIdFromObject(id obj, NSMutableSet *visited, NSUI
         if (class_getInstanceVariable([view class], "_controller") != NULL) {
             id controller = [view valueForKey:@"_controller"];
             NSString *found = extractPlaylistIdFromObject(controller, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) deferredMix = deferredMix ?: found;
         }
 
         if ([view respondsToSelector:@selector(_viewControllerForAncestor)]) {
             UIViewController *ancestorVC = [view _viewControllerForAncestor];
             NSString *found = extractPlaylistIdFromObject(ancestorVC, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) deferredMix = deferredMix ?: found;
         }
 
         if (view.superview) {
             NSString *found = extractPlaylistIdFromObject(view.superview, visited, depth + 1);
-            if (found) return found;
+            if (found && !ytmuIsMixPlaylistId(found)) return found;
+            if (found) deferredMix = deferredMix ?: found;
         }
     }
 
-    return nil;
+    return deferredMix;
 }
 
 static NSString *findContinuationToken(id obj, NSMutableSet *visited, NSUInteger depth) {
@@ -995,9 +1168,44 @@ static NSString *extractPlaylistIdFromTextDescription(NSString *description) {
 
 // Follow the same ELM context path used by PoomSmart: handler._context ->
 // parentResponder -> elementEntry / playlist cell controller -> section renderer.
+static NSString *ytmuPlaylistIdFromElementEntry(id entry) {
+    if (!entry) return nil;
+    __block NSString *playlist = nil, *mix = nil;
+    void (^consider)(NSString *) = ^(NSString *value) {
+        if (!isValidPlaylistBrowseID(value)) return;
+        BOOL isMix = ytmuIsMixPlaylistId(value);
+        if (isMix) { if (!mix) mix = value; }
+        else if (!playlist) playlist = value;
+    };
+
+    NSString *directValue = ytmuStringOrNil(callObjectSelector(entry, NSSelectorFromString(@"playlistId")));
+    consider(directValue);
+    directValue = ytmuStringOrNil(callObjectSelector(entry, NSSelectorFromString(@"browseId")));
+    consider(directValue);
+
+    NSData *elementData = callObjectSelector(entry, NSSelectorFromString(@"elementData"));
+    if ([elementData isKindOfClass:[NSData class]]) consider(ytmuPlaylistIdFromElementData(elementData));
+    else if ([elementData isKindOfClass:[NSString class]]) {
+        consider(ytmuPlaylistIdFromModelText(elementData));
+        consider(elementData);
+    }
+
+    NSData *serialized = ytmuSerializedMessage(entry);
+    if (serialized) ytmuScanProtoIdStrings(serialized, 12, 127, ^(NSString *value, uint8_t tag) { consider(value); });
+    consider(ytmuPlaylistIdFromModelText(callObjectSelector(entry, NSSelectorFromString(@"protoText"))));
+    consider(ytmuPlaylistIdFromRendererObject(entry, 0));
+    NSString *fromObjects = extractPlaylistIdFromObject(entry, [NSMutableSet set], 0);
+    consider(fromObjects);
+    if (playlist) return playlist;
+    if (fromObjects && !ytmuIsMixPlaylistId(fromObjects)) return fromObjects;
+    if (mix) YTMU_PLAYLIST_LOG(@"ELM elementEntry only exposed a mix ID; deferring it until page models are checked");
+    return nil;
+}
+
 static NSString *extractPlaylistIdFromELMContext(id context) {
     if (!context) return nil;
 
+    NSString *deferredMix = nil;
     NSMutableSet *visited = [NSMutableSet set];
     id current = callObjectSelector(context, NSSelectorFromString(@"parentResponder"));
 
@@ -1016,8 +1224,11 @@ static NSString *extractPlaylistIdFromELMContext(id context) {
             id renderer = callObjectSelector(sectionController, NSSelectorFromString(@"renderer"));
             id playlistValue = callObjectSelector(renderer, NSSelectorFromString(@"playlistId"));
             if ([playlistValue isKindOfClass:[NSString class]] && isValidPlaylistBrowseID(playlistValue)) {
-                YTMU_PLAYLIST_LOG([NSString stringWithFormat:@"ELM playlist cell path: %@ -> %@", className, playlistValue]);
-                return playlistValue;
+                if (ytmuIsMixPlaylistId(playlistValue)) deferredMix = deferredMix ?: playlistValue;
+                else {
+                    YTMU_PLAYLIST_LOG([NSString stringWithFormat:@"ELM playlist cell path: %@ -> %@", className, playlistValue]);
+                    return playlistValue;
+                }
             }
         }
 
@@ -1025,16 +1236,25 @@ static NSString *extractPlaylistIdFromELMContext(id context) {
         if (entry) {
             NSString *fromDescription = extractPlaylistIdFromTextDescription([entry description]);
             if (fromDescription) {
-                YTMU_PLAYLIST_LOG([NSString stringWithFormat:@"ELM elementEntry description resolved playlist: %@", fromDescription]);
-                return fromDescription;
+                if (ytmuIsMixPlaylistId(fromDescription)) deferredMix = deferredMix ?: fromDescription;
+                else {
+                    YTMU_PLAYLIST_LOG([NSString stringWithFormat:@"ELM elementEntry description resolved playlist: %@", fromDescription]);
+                    return fromDescription;
+                }
             }
 
-            NSString *fromEntry = extractPlaylistIdFromObject(entry, [NSMutableSet set], 0);
-            if (fromEntry) return fromEntry;
+            NSString *fromEntry = ytmuPlaylistIdFromElementEntry(entry);
+            if (fromEntry) {
+                YTMU_PLAYLIST_LOG(@"Playlist ID from ELM elementEntry: %@ (%@)", fromEntry, NSStringFromClass([entry class]));
+                return fromEntry;
+            }
         }
 
         NSString *fromCurrent = extractPlaylistIdFromPoomSmartObject(current);
-        if (fromCurrent) return fromCurrent;
+        if (fromCurrent) {
+            if (ytmuIsMixPlaylistId(fromCurrent)) deferredMix = deferredMix ?: fromCurrent;
+            else return fromCurrent;
+        }
 
         id next = callObjectSelector(current, NSSelectorFromString(@"parentResponder"));
         if (!next || next == current) break;
@@ -1045,11 +1265,63 @@ static NSString *extractPlaylistIdFromELMContext(id context) {
     id directEntry = callObjectSelector(context, NSSelectorFromString(@"elementEntry"));
     if (directEntry) {
         NSString *fromDescription = extractPlaylistIdFromTextDescription([directEntry description]);
-        if (fromDescription) return fromDescription;
-        NSString *fromEntry = extractPlaylistIdFromObject(directEntry, [NSMutableSet set], 0);
-        if (fromEntry) return fromEntry;
+        if (fromDescription && !ytmuIsMixPlaylistId(fromDescription)) return fromDescription;
+        if (fromDescription) deferredMix = deferredMix ?: fromDescription;
+        NSString *fromEntry = ytmuPlaylistIdFromElementEntry(directEntry);
+        if (fromEntry) {
+            YTMU_PLAYLIST_LOG(@"Playlist ID from direct ELM elementEntry: %@ (%@)", fromEntry, NSStringFromClass([directEntry class]));
+            return fromEntry;
+        }
     }
 
+    if (deferredMix) YTMU_PLAYLIST_LOG(@"ELM context mix candidate deferred until the playlist page model is checked");
+    return nil;
+}
+
+static NSString *ytmuPlaylistIdFromELMNodeChain(id startingNode) {
+    NSMutableSet<NSValue *> *visited = [NSMutableSet set];
+    NSMutableArray<NSString *> *diagnostics = [NSMutableArray array];
+    NSString *deferredMix = nil;
+    id current = startingNode;
+    for (NSUInteger depth = 0; current && depth < 16; depth++) {
+        NSValue *pointer = [NSValue valueWithNonretainedObject:current];
+        if ([visited containsObject:pointer]) break;
+        [visited addObject:pointer];
+
+        NSString *key = ytmuStringOrNil(callObjectSelector(current, NSSelectorFromString(@"key"))) ?: @"(no key)";
+        NSString *candidate = ytmuPlaylistIdFromRendererObject(current, 0);
+        id element = callObjectSelector(current, NSSelectorFromString(@"element"));
+        NSString *protoText = callObjectSelector(element, NSSelectorFromString(@"protoText"));
+        NSString *fromProtoText = ytmuPlaylistIdFromModelText(protoText);
+        if (fromProtoText && (!candidate || ytmuIsMixPlaylistId(candidate) || !ytmuIsMixPlaylistId(fromProtoText))) candidate = fromProtoText;
+        [diagnostics addObject:[NSString stringWithFormat:@"%lu:%@/%@ element=%@ protoText=%lu candidate=%@",
+            (unsigned long)depth, NSStringFromClass([current class]), key,
+            element ? NSStringFromClass([element class]) : @"(none)", (unsigned long)protoText.length,
+            candidate ?: @"(none)"]];
+        if (candidate) {
+            if (ytmuIsMixPlaylistId(candidate)) deferredMix = deferredMix ?: candidate;
+            else {
+                YTMU_PLAYLIST_LOG(@"Playlist ID from ELM model chain: %@ key=%@ class=%@ element=%@", candidate, key,
+                    NSStringFromClass([current class]), element ? NSStringFromClass([element class]) : @"(none)");
+                return candidate;
+            }
+        }
+
+        id next = callObjectSelector(current, NSSelectorFromString(@"parent"));
+        if (!next || next == current) {
+            id component = callObjectSelector(current, NSSelectorFromString(@"owningComponent"));
+            next = callObjectSelector(component, NSSelectorFromString(@"materializedInstance"));
+            if (!next || next == current) {
+                id parentComponent = callObjectSelector(component, NSSelectorFromString(@"owningComponent"));
+                next = callObjectSelector(parentComponent, NSSelectorFromString(@"materializedInstance"));
+            }
+        }
+        current = next;
+    }
+    if (diagnostics.count > 0) {
+        YTMU_PLAYLIST_LOG(@"Diag: ELM model chain: %@", [diagnostics componentsJoinedByString:@" | "]);
+    }
+    if (deferredMix) YTMU_PLAYLIST_LOG(@"ELM node chain only exposed mix ID %@; leaving it as a last resort", deferredMix);
     return nil;
 }
 
@@ -1062,7 +1334,22 @@ static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
         return elmPlaylistId;
     }
 
+    NSString *nodePlaylistId = ytmuPlaylistIdFromELMNodeChain(gLastDownloadTapNode);
+    if (nodePlaylistId) return nodePlaylistId;
+
     NSMutableSet *visited = [NSMutableSet set];
+    __block NSString *deferredMix = nil;
+
+    NSString * (^preferNonMix)(NSString *, NSString *) = ^NSString *(NSString *candidate, NSString *source) {
+        if (!isValidPlaylistBrowseID(candidate)) return nil;
+        if (ytmuIsMixPlaylistId(candidate)) {
+            if (!deferredMix) deferredMix = candidate;
+            YTMU_PLAYLIST_LOG(@"Deferred mix ID %@ from %@ while checking page models", candidate, source);
+            return nil;
+        }
+        YTMU_PLAYLIST_LOG(@"Playlist ID from %@: %@", source, candidate);
+        return candidate;
+    };
 
     // Liked Music is an automatic playlist with a fixed ID.
     NSString *pageTitle = [getPlaylistTitleFromHierarchy(sourceView) lowercaseString];
@@ -1070,15 +1357,9 @@ static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
         return @"LM";
     }
 
-    // The download button's own command is the most reliable source.
-    NSString *fromTap = ytmuPlaylistIdFromTapContext(gLastDownloadTapELMContext ?: gLastDownloadTapContext);
-    if (fromTap) {
-        YTMU_PLAYLIST_LOG(@"Playlist ID from the download button: %@", fromTap);
-        return fromTap;
-    }
-
-    // Start from the actual tapped view. The playlist ID may live in the ELM node/controller.
-    NSString *playlistId = extractPlaylistIdFromObject(sourceView, visited, 0);
+    // Search page models before the download badge's command, which can carry
+    // only a radio/mix ID even when it sits on a saved-playlist page.
+    NSString *playlistId = preferNonMix(extractPlaylistIdFromObject(sourceView, visited, 0), @"tapped view");
     if (playlistId) return playlistId;
 
     UIViewController *vc = nil;
@@ -1086,7 +1367,7 @@ static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
         vc = [sourceView _viewControllerForAncestor];
     }
 
-    playlistId = extractPlaylistIdFromObject(vc, visited, 0);
+    playlistId = preferNonMix(extractPlaylistIdFromObject(vc, visited, 0), @"view controller");
     if (playlistId) return playlistId;
 
     UIWindow *window = [UIApplication sharedApplication].keyWindow;
@@ -1094,11 +1375,18 @@ static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
     if (root) {
         UIViewController *top = root;
         while (top.presentedViewController) top = top.presentedViewController;
-        playlistId = extractPlaylistIdFromObject(top, visited, 0);
+        playlistId = preferNonMix(extractPlaylistIdFromObject(top, visited, 0), @"top controller");
         if (playlistId) return playlistId;
     }
 
-    return nil;
+    NSString *fromTap = ytmuPlaylistIdFromTapContext(gLastDownloadTapELMContext ?: gLastDownloadTapContext);
+    if (fromTap && !ytmuIsMixPlaylistId(fromTap)) {
+        YTMU_PLAYLIST_LOG(@"Playlist ID from the download button command: %@", fromTap);
+        return fromTap;
+    }
+    if (fromTap) deferredMix = deferredMix ?: fromTap;
+    if (deferredMix) YTMU_PLAYLIST_LOG(@"Using mix ID %@ only after page and playlist IDs were not found", deferredMix);
+    return deferredMix;
 }
 
 // Joins the text of a {runs:[{text}...]} or {simpleText} object.
@@ -1415,8 +1703,9 @@ static void ytmuLogViewDiagnostics(UIView *sourceView, UIScrollView *list) {
     for (UIView *cell in cells) {
         if (shown++ >= 3) break;
         NSUInteger messages = 0;
+        NSUInteger modelTexts = 0;
         NSMutableOrderedSet<NSString *> *classes = [NSMutableOrderedSet orderedSet];
-        NSString *videoId = ytmuVideoIdFromCellData(cell, &messages, classes);
+        NSString *videoId = ytmuVideoIdFromCellData(cell, &messages, &modelTexts, classes);
         NSMutableArray<NSString *> *subviewClasses = [NSMutableArray array];
         for (UIView *sub in cell.subviews) {
             [subviewClasses addObject:NSStringFromClass([sub class])];
@@ -1426,8 +1715,8 @@ static void ytmuLogViewDiagnostics(UIView *sourceView, UIScrollView *list) {
             }
             if (subviewClasses.count >= 8) break;
         }
-        YTMU_PLAYLIST_LOG(@"Diag: cell %@ subviews=[%@] protobufs=%lu [%@] videoId=%@",
-            NSStringFromClass([cell class]), [subviewClasses componentsJoinedByString:@","], (unsigned long)messages,
+        YTMU_PLAYLIST_LOG(@"Diag: cell %@ subviews=[%@] protobufs=%lu modelTexts=%lu [%@] videoId=%@",
+            NSStringFromClass([cell class]), [subviewClasses componentsJoinedByString:@","], (unsigned long)messages, (unsigned long)modelTexts,
             [classes.array componentsJoinedByString:@","], videoId ?: @"(none)");
     }
 }
@@ -1463,7 +1752,7 @@ static NSArray<NSDictionary *> *ytmuScanScrollView(UIScrollView *scrollView) {
             continue;
         }
         // Elements-based rows only have it in their protobuf data.
-        NSString *videoId = ytmuVideoIdFromCellData(cell, NULL, nil);
+        NSString *videoId = ytmuVideoIdFromCellData(cell, NULL, NULL, nil);
         if (videoId) [found addObject:@{ @"videoId": videoId, @"title": @"Track" }];
     }
     return found;
@@ -3400,6 +3689,7 @@ static NSString *ytmuPlayabilitySummary(id playerData) {
     ELMNodeController *node = [self valueForKey:@"_controller"];
     gLastDownloadTapContext = self;
     gLastDownloadTapELMContext = nil;
+    gLastDownloadTapNode = node;
     Ivar contextIvar = class_getInstanceVariable([self class], "_context");
     if (contextIvar) {
         const char *contextType = ivar_getTypeEncoding(contextIvar);
