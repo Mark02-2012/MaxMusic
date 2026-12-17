@@ -934,7 +934,133 @@ static BOOL isLikedMusicPlaylistId(NSString *playlistId) {
     return [playlistId isEqualToString:@"LM"] || [playlistId isEqualToString:@"VLLM"];
 }
 
+static NSString *extractPlaylistIdFromPoomSmartObject(id obj) {
+    if (!obj) return nil;
+
+    NSString *className = NSStringFromClass([obj class]);
+    BOOL isSectionController =
+        [className containsString:@"YTPlaylistVideoListSectionController"] ||
+        [className containsString:@"YTPlaylistPanelSectionController"];
+    BOOL isPlaylistRenderer =
+        [className containsString:@"YTIPlaylistVideoListRenderer"] ||
+        [className containsString:@"YTIPlaylistPanelRenderer"];
+
+    id renderer = nil;
+    if (isSectionController) {
+        renderer = callObjectSelector(obj, NSSelectorFromString(@"renderer"));
+    } else if (isPlaylistRenderer) {
+        renderer = obj;
+    } else {
+        return nil;
+    }
+
+    if (!renderer) return nil;
+
+    id value = callObjectSelector(renderer, NSSelectorFromString(@"playlistId"));
+    if ([value isKindOfClass:[NSString class]] && isValidPlaylistBrowseID(value)) {
+        YTMU_PLAYLIST_LOG([NSString stringWithFormat:
+            @"PoomSmart playlist context: %@ -> %@", className, value]);
+        return value;
+    }
+
+    return nil;
+}
+
+
+static NSString *extractPlaylistIdFromTextDescription(NSString *description) {
+    if (![description isKindOfClass:[NSString class]] || description.length == 0) return nil;
+
+    NSArray<NSString *> *markers = @[@"&list=", @"?list=", @"/playlist?list="];
+    for (NSString *marker in markers) {
+        NSRange markerRange = [description rangeOfString:marker options:NSCaseInsensitiveSearch];
+        if (markerRange.location == NSNotFound) continue;
+
+        NSUInteger start = NSMaxRange(markerRange);
+        NSUInteger end = start;
+        NSCharacterSet *terminators = [NSCharacterSet characterSetWithCharactersInString:@"\\\"'& <>),]\n\r"];
+        while (end < description.length && ![terminators characterIsMember:[description characterAtIndex:end]]) {
+            end++;
+        }
+        if (end <= start) continue;
+
+        NSString *candidate = [description substringWithRange:NSMakeRange(start, end - start)];
+        if ([candidate hasSuffix:@"Z"] && candidate.length > 2) {
+            candidate = [candidate substringToIndex:candidate.length - 1];
+        }
+        if (isValidPlaylistBrowseID(candidate)) return candidate;
+    }
+    return nil;
+}
+
+// Follow the same ELM context path used by PoomSmart: handler._context ->
+// parentResponder -> elementEntry / playlist cell controller -> section renderer.
+static NSString *extractPlaylistIdFromELMContext(id context) {
+    if (!context) return nil;
+
+    NSMutableSet *visited = [NSMutableSet set];
+    id current = callObjectSelector(context, NSSelectorFromString(@"parentResponder"));
+
+    for (NSUInteger depth = 0; current && depth < 10; depth++) {
+        NSValue *pointer = [NSValue valueWithNonretainedObject:current];
+        if ([visited containsObject:pointer]) break;
+        [visited addObject:pointer];
+
+        NSString *className = NSStringFromClass([current class]);
+        BOOL isPlaylistCell =
+            [className containsString:@"YTPlaylistVideoCellController"] ||
+            [className containsString:@"YTPlaylistPanelProminentThumbnailVideoCellController"];
+
+        if (isPlaylistCell) {
+            id sectionController = callObjectSelector(current, NSSelectorFromString(@"parentResponder"));
+            id renderer = callObjectSelector(sectionController, NSSelectorFromString(@"renderer"));
+            id playlistValue = callObjectSelector(renderer, NSSelectorFromString(@"playlistId"));
+            if ([playlistValue isKindOfClass:[NSString class]] && isValidPlaylistBrowseID(playlistValue)) {
+                YTMU_PLAYLIST_LOG([NSString stringWithFormat:@"ELM playlist cell path: %@ -> %@", className, playlistValue]);
+                return playlistValue;
+            }
+        }
+
+        id entry = callObjectSelector(current, NSSelectorFromString(@"elementEntry"));
+        if (entry) {
+            NSString *fromDescription = extractPlaylistIdFromTextDescription([entry description]);
+            if (fromDescription) {
+                YTMU_PLAYLIST_LOG([NSString stringWithFormat:@"ELM elementEntry description resolved playlist: %@", fromDescription]);
+                return fromDescription;
+            }
+
+            NSString *fromEntry = extractPlaylistIdFromObject(entry, [NSMutableSet set], 0);
+            if (fromEntry) return fromEntry;
+        }
+
+        NSString *fromCurrent = extractPlaylistIdFromPoomSmartObject(current);
+        if (fromCurrent) return fromCurrent;
+
+        id next = callObjectSelector(current, NSSelectorFromString(@"parentResponder"));
+        if (!next || next == current) break;
+        current = next;
+    }
+
+    // The ELM element entry itself can carry a watch/playlist endpoint.
+    id directEntry = callObjectSelector(context, NSSelectorFromString(@"elementEntry"));
+    if (directEntry) {
+        NSString *fromDescription = extractPlaylistIdFromTextDescription([directEntry description]);
+        if (fromDescription) return fromDescription;
+        NSString *fromEntry = extractPlaylistIdFromObject(directEntry, [NSMutableSet set], 0);
+        if (fromEntry) return fromEntry;
+    }
+
+    return nil;
+}
+
+
 static NSString *extractPlaylistIdFromHierarchy(UIView *sourceView) {
+    // Resolve the tapped ELM command through its parent responders before scanning UI objects.
+    NSString *elmPlaylistId = extractPlaylistIdFromELMContext(gLastDownloadTapContext);
+    if (elmPlaylistId) {
+        YTMU_PLAYLIST_LOG(@"Playlist ID from ELM context: %@", elmPlaylistId);
+        return elmPlaylistId;
+    }
+
     NSMutableSet *visited = [NSMutableSet set];
 
     // Liked Music is an automatic playlist with a fixed ID.
