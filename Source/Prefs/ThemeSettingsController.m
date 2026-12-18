@@ -49,7 +49,7 @@
             @{@"title": LOC(@"OLED_DARK_THEME"), @"desc": LOC(@"OLED_DARK_THEME_DESC"), @"key": @"oledTheme"},
             @{@"title": LOC(@"OLED_DARK_KEYBOARD"), @"desc": LOC(@"OLED_DARK_KEYBOARD_DESC"), @"key": @"oledKeyboard"},
             @{@"title": LOC(@"LOW_CONTRAST"), @"desc": LOC(@"LOW_CONTRAST_DESC"), @"key": @"lowContrast"},
-            @{@"title": @"Liquid Glass", @"desc": @"Translucent blur and glass highlights for the tab bar and music controls", @"key": @"liquidGlass"}
+            @{@"title": @"Liquid Glass", @"desc": @"Apple Liquid Glass material (iOS 26+)", @"key": @"liquidGlass"}
         ];
 
         NSDictionary *data = settingsData[indexPath.row];
@@ -64,7 +64,17 @@
         switchControl.onTintColor = [UIColor colorWithRed:30.0/255.0 green:150.0/255.0 blue:245.0/255.0 alpha:1.0];
         [switchControl addTarget:self action:@selector(toggleSwitch:) forControlEvents:UIControlEventValueChanged];
         switchControl.tag = indexPath.row;
-        switchControl.on = [YTMUltimateDict[data[@"key"]] boolValue];
+        BOOL storedValue = [YTMUltimateDict[data[@"key"]] boolValue];
+        if ([data[@"key"] isEqualToString:@"liquidGlass"]) {
+            BOOL supportsLiquidGlass = NSClassFromString(@"UIGlassEffect") != Nil;
+            switchControl.enabled = supportsLiquidGlass;
+            switchControl.on = storedValue && supportsLiquidGlass;
+            if (!supportsLiquidGlass) {
+                cell.detailTextLabel.text = @"Requires iOS 26 or newer.";
+            }
+        } else {
+            switchControl.on = storedValue;
+        }
         cell.accessoryView = switchControl;
     }
 

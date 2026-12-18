@@ -137,8 +137,8 @@
         card.translatesAutoresizingMaskIntoConstraints = NO;
         [cell.contentView insertSubview:card atIndex:0];
         [NSLayoutConstraint activateConstraints:@[
-            [card.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:14],
-            [card.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-14],
+            [card.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor],
+            [card.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor],
             [card.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:5],
             [card.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-5]
         ]];
@@ -155,8 +155,8 @@
     selectedCard.layer.cornerRadius = 14;
     [selected addSubview:selectedCard];
     [NSLayoutConstraint activateConstraints:@[
-        [selectedCard.leadingAnchor constraintEqualToAnchor:selected.leadingAnchor constant:14],
-        [selectedCard.trailingAnchor constraintEqualToAnchor:selected.trailingAnchor constant:-14],
+        [selectedCard.leadingAnchor constraintEqualToAnchor:selected.leadingAnchor],
+        [selectedCard.trailingAnchor constraintEqualToAnchor:selected.trailingAnchor],
         [selectedCard.topAnchor constraintEqualToAnchor:selected.topAnchor constant:5],
         [selectedCard.bottomAnchor constraintEqualToAnchor:selected.bottomAnchor constant:-5]
     ]];

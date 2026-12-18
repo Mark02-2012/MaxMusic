@@ -403,8 +403,8 @@
     cardBackground.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
     [cell.contentView insertSubview:cardBackground atIndex:0];
     [NSLayoutConstraint activateConstraints:@[
-        [cardBackground.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:14],
-        [cardBackground.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-14],
+        [cardBackground.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor],
+        [cardBackground.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor],
         [cardBackground.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:6],
         [cardBackground.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-6]
     ]];
@@ -416,8 +416,8 @@
     selectedCard.layer.cornerRadius = 15;
     [selectedBackground addSubview:selectedCard];
     [NSLayoutConstraint activateConstraints:@[
-        [selectedCard.leadingAnchor constraintEqualToAnchor:selectedBackground.leadingAnchor constant:14],
-        [selectedCard.trailingAnchor constraintEqualToAnchor:selectedBackground.trailingAnchor constant:-14],
+        [selectedCard.leadingAnchor constraintEqualToAnchor:selectedBackground.leadingAnchor],
+        [selectedCard.trailingAnchor constraintEqualToAnchor:selectedBackground.trailingAnchor],
         [selectedCard.topAnchor constraintEqualToAnchor:selectedBackground.topAnchor constant:6],
         [selectedCard.bottomAnchor constraintEqualToAnchor:selectedBackground.bottomAnchor constant:-6]
     ]];
