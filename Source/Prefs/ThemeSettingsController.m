@@ -66,7 +66,8 @@
         switchControl.tag = indexPath.row;
         BOOL storedValue = [YTMUltimateDict[data[@"key"]] boolValue];
         if ([data[@"key"] isEqualToString:@"liquidGlass"]) {
-            BOOL supportsLiquidGlass = NSClassFromString(@"UIGlassEffect") != Nil;
+            Class glassClass = NSClassFromString(@"UIGlassEffect");
+            BOOL supportsLiquidGlass = glassClass && [glassClass instancesRespondToSelector:NSSelectorFromString(@"initWithStyle:")];
             switchControl.enabled = supportsLiquidGlass;
             switchControl.on = storedValue && supportsLiquidGlass;
             if (!supportsLiquidGlass) {
