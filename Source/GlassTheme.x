@@ -1,16 +1,22 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import "Headers/YTPivotBarView.h"
+#import "Headers/YTPivotBarItemView.h"
 #import "Headers/YTMPlayerControlsView.h"
 #import "Player/YTMOfflineMiniPlayerView.h"
 
 static const void *MaxMusicGlassViewKey = &MaxMusicGlassViewKey;
 
+static BOOL MaxMusicNativeGlassAvailable(void) {
+    Class glassClass = NSClassFromString(@"UIGlassEffect");
+    return glassClass && [glassClass instancesRespondToSelector:NSSelectorFromString(@"initWithStyle:")];
+}
+
 static BOOL MaxMusicLiquidGlassEnabled(void) {
     NSDictionary *preferences = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"YTMUltimate"];
     return [preferences[@"YTMUltimateIsEnabled"] boolValue] &&
         [preferences[@"liquidGlass"] boolValue] &&
-        NSClassFromString(@"UIGlassEffect") != Nil;
+        MaxMusicNativeGlassAvailable();
 }
 
 static UIVisualEffect *MaxMusicCreateNativeGlassEffect(void) {
@@ -31,6 +37,21 @@ static UIVisualEffect *MaxMusicCreateNativeGlassEffect(void) {
     return effect;
 }
 
+static NSUInteger MaxMusicGlassInsertionIndex(UIView *surface, UIVisualEffectView *glassView) {
+    NSUInteger insertionIndex = 0;
+    for (UIView *subview in [surface.subviews copy]) {
+        if (subview == glassView) continue;
+        NSString *className = NSStringFromClass(subview.class).lowercaseString;
+        if ([className containsString:@"background"] ||
+            [className containsString:@"backdrop"] ||
+            [className containsString:@"materialview"]) {
+            NSUInteger index = [surface.subviews indexOfObjectIdenticalTo:subview];
+            if (index != NSNotFound) insertionIndex = MAX(insertionIndex, index + 1);
+        }
+    }
+    return MIN(insertionIndex, surface.subviews.count);
+}
+
 static void MaxMusicApplyLiquidGlass(UIView *surface) {
     if (!surface) return;
 
@@ -49,7 +70,7 @@ static void MaxMusicApplyLiquidGlass(UIView *surface) {
         glassView.translatesAutoresizingMaskIntoConstraints = NO;
         glassView.userInteractionEnabled = NO;
         glassView.clipsToBounds = YES;
-        [surface insertSubview:glassView atIndex:0];
+        [surface insertSubview:glassView atIndex:MaxMusicGlassInsertionIndex(surface, glassView)];
         [NSLayoutConstraint activateConstraints:@[
             [glassView.leadingAnchor constraintEqualToAnchor:surface.leadingAnchor],
             [glassView.trailingAnchor constraintEqualToAnchor:surface.trailingAnchor],
@@ -57,15 +78,23 @@ static void MaxMusicApplyLiquidGlass(UIView *surface) {
             [glassView.bottomAnchor constraintEqualToAnchor:surface.bottomAnchor]
         ]];
         objc_setAssociatedObject(surface, MaxMusicGlassViewKey, glassView, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else {
+        NSUInteger desiredIndex = MaxMusicGlassInsertionIndex(surface, glassView);
+        NSUInteger currentIndex = [surface.subviews indexOfObjectIdenticalTo:glassView];
+        if (currentIndex != NSNotFound && currentIndex != desiredIndex) {
+            [surface insertSubview:glassView atIndex:desiredIndex];
+        }
     }
 
-    // Match the existing control shape without replacing its native styling.
-    glassView.layer.cornerRadius = surface.layer.cornerRadius;
+    CGFloat height = CGRectGetHeight(surface.bounds);
+    glassView.layer.cornerRadius = surface.layer.cornerRadius > 0 ? surface.layer.cornerRadius : MIN(height * 0.45, 24.0);
+    glassView.layer.cornerCurve = kCACornerCurveContinuous;
 }
 
 static void MaxMusicRefreshGlassTree(UIView *view) {
     NSString *className = NSStringFromClass(view.class);
     if ([className isEqualToString:@"YTPivotBarView"] ||
+        [className isEqualToString:@"YTPivotBarItemView"] ||
         [className isEqualToString:@"YTMPlayerControlsView"] ||
         [className isEqualToString:@"YTMOfflineMiniPlayerView"]) {
         MaxMusicApplyLiquidGlass(view);
@@ -76,6 +105,13 @@ static void MaxMusicRefreshGlassTree(UIView *view) {
 }
 
 %hook YTPivotBarView
+- (void)layoutSubviews {
+    %orig;
+    MaxMusicApplyLiquidGlass(self);
+}
+%end
+
+%hook YTPivotBarItemView
 - (void)layoutSubviews {
     %orig;
     MaxMusicApplyLiquidGlass(self);
@@ -103,4 +139,3 @@ static void MaxMusicRefreshGlassTree(UIView *view) {
         }
     }];
 }
-
