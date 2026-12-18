@@ -65,7 +65,13 @@
 
 #pragma mark - Table view stuff
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return UITableViewAutomaticDimension;
+    switch (indexPath.section) {
+        case 0: return 74;
+        case 1: return 78;
+        case 2: return 74;
+        case 3: return 80;
+        default: return 60;
+    }
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -124,15 +130,36 @@
     cell.detailTextLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
     cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.58];
     cell.tintColor = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
-    UIView *card = [UIView new];
+    UIView *card = [cell.contentView viewWithTag:6701];
+    if (!card) {
+        card = [UIView new];
+        card.tag = 6701;
+        card.translatesAutoresizingMaskIntoConstraints = NO;
+        [cell.contentView insertSubview:card atIndex:0];
+        [NSLayoutConstraint activateConstraints:@[
+            [card.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:14],
+            [card.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-14],
+            [card.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:5],
+            [card.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-5]
+        ]];
+    }
     card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
     card.layer.cornerRadius = 14;
     card.layer.borderWidth = 0.5;
     card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
-    cell.backgroundView = card;
     UIView *selected = [UIView new];
-    selected.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
-    selected.layer.cornerRadius = 14;
+    selected.backgroundColor = UIColor.clearColor;
+    UIView *selectedCard = [UIView new];
+    selectedCard.translatesAutoresizingMaskIntoConstraints = NO;
+    selectedCard.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
+    selectedCard.layer.cornerRadius = 14;
+    [selected addSubview:selectedCard];
+    [NSLayoutConstraint activateConstraints:@[
+        [selectedCard.leadingAnchor constraintEqualToAnchor:selected.leadingAnchor constant:14],
+        [selectedCard.trailingAnchor constraintEqualToAnchor:selected.trailingAnchor constant:-14],
+        [selectedCard.topAnchor constraintEqualToAnchor:selected.topAnchor constant:5],
+        [selectedCard.bottomAnchor constraintEqualToAnchor:selected.bottomAnchor constant:-5]
+    ]];
     cell.selectedBackgroundView = selected;
     if (!assetImage) {
         UIColor *iconAccent = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
@@ -152,7 +179,7 @@
         case 2:
             return 1;
         case 3:
-            return 4;
+            return 3;
         default:
             return 0;
     }
@@ -237,10 +264,9 @@
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"linkSection"];
 
         NSArray *settingsData = @[
-            @{@"text": [NSString stringWithFormat:LOC(@"TWITTER"), @"Ginsu"],  @"detail": LOC(@"TWITTER_DESC"), @"image": @"ginsu-24@2x"},
-            @{@"text": [NSString stringWithFormat:LOC(@"TWITTER"), @"Dayanch96"], @"detail": LOC(@"TWITTER_DESC"), @"image": @"dayanch96-24@2x"},
-            @{@"text": LOC(@"DISCORD"), @"detail": LOC(@"DISCORD_DESC"), @"image": @"discord-24@2x"},
-            @{@"text": LOC(@"SOURCE_CODE"), @"detail": LOC(@"SOURCE_CODE_DESC"), @"image": @"github-24@2x"}
+            @{@"text": @"GitHub · Mark02-2012", @"detail": @"Profilo GitHub", @"image": @"person.crop.circle.fill"},
+            @{@"text": @"MaxMusic su GitHub", @"detail": @"Repository del progetto", @"image": @"chevron.left.forwardslash.chevron.right"},
+            @{@"text": @"Canale Telegram", @"detail": @"@Mark02workshop_official", @"image": @"paperplane.fill"}
         ];
 
         NSDictionary *settingData = settingsData[indexPath.row];
@@ -251,10 +277,10 @@
         cell.detailTextLabel.text = settingData[@"detail"];
         cell.detailTextLabel.numberOfLines = 0;
 
-        UIImage *image = [UIImage imageWithContentsOfFile:[NSBundle.ytmu_defaultBundle pathForResource:settingData[@"image"] ofType:@"png" inDirectory:@"icons"]];
-        cell.imageView.image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+        cell.imageView.image = [UIImage systemImageNamed:settingData[@"image"]];
+        cell.imageView.tintColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.40 alpha:1.0];
         cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
-        [self styleCell:cell accentColor:[UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0] assetImage:YES];
+        [self styleCell:cell accentColor:[UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0] assetImage:NO];
         cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.48 blue:0.55 alpha:1.0];
 
         return cell;
@@ -317,10 +343,9 @@
     }
 
     if (indexPath.section == 3) {
-        NSArray *urls = @[@"https://twitter.com/ginsudev",
-                        @"https://twitter.com/dayanch96",
-                        @"https://discord.gg/VN9ZSeMhEW",
-                        @"https://github.com/Mark02-2012/MaxMusic"];
+        NSArray *urls = @[@"https://github.com/Mark02-2012",
+                        @"https://github.com/Mark02-2012/MaxMusic",
+                        @"https://t.me/Mark02workshop_official"];
 
         if (indexPath.row >= 0 && indexPath.row < urls.count) {
             NSURL *url = [NSURL URLWithString:urls[indexPath.row]];

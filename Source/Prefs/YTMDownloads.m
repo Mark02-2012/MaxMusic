@@ -287,9 +287,10 @@
             return 0;
         }
     }
-    if (self.segmentedControl.selectedSegmentIndex == 0 && indexPath.section == 0) return 78;
-    if (self.segmentedControl.selectedSegmentIndex == 1 && indexPath.section == 1) return 72;
-    return 64;
+    if (self.segmentedControl.selectedSegmentIndex == 0 && indexPath.section == 0) return 88;
+    if (self.segmentedControl.selectedSegmentIndex == 1 && indexPath.section == 0) return 78;
+    if (self.segmentedControl.selectedSegmentIndex == 1 && indexPath.section == 1) return 84;
+    return 72;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -322,19 +323,39 @@
     cell.imageView.backgroundColor = UIColor.clearColor;
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
-    cell.layoutMargins = UIEdgeInsetsMake(8, 16, 8, 16);
+    cell.layoutMargins = UIEdgeInsetsMake(12, 16, 12, 16);
     cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
     cell.imageView.clipsToBounds = YES;
     cell.imageView.layer.cornerRadius = 10;
+    UIView *oldCard = [cell.contentView viewWithTag:774321];
+    [oldCard removeFromSuperview];
     UIView *cardBackground = [UIView new];
+    cardBackground.tag = 774321;
+    cardBackground.translatesAutoresizingMaskIntoConstraints = NO;
     cardBackground.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
     cardBackground.layer.cornerRadius = 15;
     cardBackground.layer.borderWidth = 0.5;
     cardBackground.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
-    cell.backgroundView = cardBackground;
+    [cell.contentView insertSubview:cardBackground atIndex:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [cardBackground.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:14],
+        [cardBackground.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-14],
+        [cardBackground.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:6],
+        [cardBackground.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-6]
+    ]];
     UIView *selectedBackground = [UIView new];
-    selectedBackground.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16];
-    selectedBackground.layer.cornerRadius = 15;
+    selectedBackground.backgroundColor = UIColor.clearColor;
+    UIView *selectedCard = [UIView new];
+    selectedCard.translatesAutoresizingMaskIntoConstraints = NO;
+    selectedCard.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16];
+    selectedCard.layer.cornerRadius = 15;
+    [selectedBackground addSubview:selectedCard];
+    [NSLayoutConstraint activateConstraints:@[
+        [selectedCard.leadingAnchor constraintEqualToAnchor:selectedBackground.leadingAnchor constant:14],
+        [selectedCard.trailingAnchor constraintEqualToAnchor:selectedBackground.trailingAnchor constant:-14],
+        [selectedCard.topAnchor constraintEqualToAnchor:selectedBackground.topAnchor constant:6],
+        [selectedCard.bottomAnchor constraintEqualToAnchor:selectedBackground.bottomAnchor constant:-6]
+    ]];
     cell.selectedBackgroundView = selectedBackground;
 
     if (self.segmentedControl.selectedSegmentIndex == 0) {
