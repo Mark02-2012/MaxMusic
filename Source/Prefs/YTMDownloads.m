@@ -18,30 +18,36 @@
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
-    self.tableView.backgroundColor = [UIColor colorWithRed:3/255.0 green:3/255.0 blue:3/255.0 alpha:1.0];
+    self.view.backgroundColor = [UIColor colorWithRed:8/255.0 green:8/255.0 blue:10/255.0 alpha:1.0];
+    self.tableView.backgroundColor = self.view.backgroundColor;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.contentInset = UIEdgeInsetsMake(6, 0, 10, 0);
     [self.view addSubview:self.tableView];
 
     // Segmented control for All Tracks vs Playlists
     self.segmentedControl = [[UISegmentedControl alloc] initWithItems:@[@"All Tracks", @"Playlists"]];
     self.segmentedControl.selectedSegmentIndex = 0;
-    // Use a subtle neutral highlight instead of inheriting the app's red tint;
-    // leave the native control styling intact for its Liquid Glass appearance.
-    self.segmentedControl.selectedSegmentTintColor = [UIColor colorWithWhite:1.0 alpha:0.12];
-    [self.segmentedControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor whiteColor]} forState:UIControlStateSelected];
-    [self.segmentedControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [[UIColor whiteColor] colorWithAlphaComponent:0.7]} forState:UIControlStateNormal];
+    self.segmentedControl.selectedSegmentTintColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.96];
+    self.segmentedControl.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    self.segmentedControl.layer.cornerRadius = 11;
+    [self.segmentedControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor whiteColor], NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
+    [self.segmentedControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [[UIColor whiteColor] colorWithAlphaComponent:0.68], NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightMedium]} forState:UIControlStateNormal];
     [self.segmentedControl addTarget:self action:@selector(segmentChanged:) forControlEvents:UIControlEventValueChanged];
     
-    UIView *headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, 64)];
-    self.segmentedControl.frame = CGRectMake(16, 16, self.view.frame.size.width - 72, 36);
+    UIView *headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, 72)];
+    headerView.backgroundColor = [UIColor colorWithRed:8/255.0 green:8/255.0 blue:10/255.0 alpha:1.0];
+    self.segmentedControl.frame = CGRectMake(16, 16, self.view.frame.size.width - 72, 40);
     self.segmentedControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [headerView addSubview:self.segmentedControl];
 
     // Put the trash button in the table's visible header, beside the filter.
     self.deleteSelectionButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    self.deleteSelectionButton.frame = CGRectMake(MAX(0, self.view.frame.size.width - 48), 16, 36, 36);
+    self.deleteSelectionButton.frame = CGRectMake(MAX(0, self.view.frame.size.width - 48), 18, 36, 36);
     self.deleteSelectionButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     [self.deleteSelectionButton setImage:[UIImage systemImageNamed:@"trash.fill"] forState:UIControlStateNormal];
-    self.deleteSelectionButton.tintColor = [UIColor systemRedColor];
+    self.deleteSelectionButton.tintColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.43 alpha:1.0];
+    self.deleteSelectionButton.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
+    self.deleteSelectionButton.layer.cornerRadius = 18;
     [self.deleteSelectionButton addTarget:self action:@selector(didTapDeleteSelectionButton) forControlEvents:UIControlEventTouchUpInside];
     [headerView addSubview:self.deleteSelectionButton];
     self.tableView.tableHeaderView = headerView;
@@ -94,9 +100,9 @@
         UIView *header = self.tableView.tableHeaderView;
         CGFloat width = self.view.bounds.size.width;
         if (width > 0) {
-            header.frame = CGRectMake(0, 0, width, 64);
-            self.segmentedControl.frame = CGRectMake(16, 16, width - 72, 36);
-            self.deleteSelectionButton.frame = CGRectMake(MAX(0, width - 48), 16, 36, 36);
+            header.frame = CGRectMake(0, 0, width, 72);
+            self.segmentedControl.frame = CGRectMake(16, 16, width - 72, 40);
+            self.deleteSelectionButton.frame = CGRectMake(MAX(0, width - 48), 18, 36, 36);
             self.tableView.tableHeaderView = header;
         }
     }
@@ -114,7 +120,7 @@
 - (void)updateDeleteSelectionButton {
     BOOL showingTracks = self.segmentedControl.selectedSegmentIndex == 0;
     self.deleteSelectionButton.hidden = !showingTracks;
-    self.deleteSelectionButton.tintColor = [UIColor systemRedColor];
+    self.deleteSelectionButton.tintColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.43 alpha:1.0];
     UIImage *icon = [UIImage systemImageNamed:self.isSelectingAudioFiles ? @"trash.fill" : @"trash"];
     [self.deleteSelectionButton setImage:icon forState:UIControlStateNormal];
     self.deleteSelectionButton.accessibilityLabel = self.isSelectingAudioFiles ? @"Delete selected downloads" : @"Select downloads to delete";
@@ -169,17 +175,17 @@
 - (void)maybeShowEmptyState {
     if (self.audioFiles.count == 0 && self.segmentedControl.selectedSegmentIndex == 0) {
         if (!self.imageView) {
-            self.imageView = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"yt_outline_audio_48pt" inBundle:[NSBundle mainBundle] compatibleWithTraitCollection:nil]];
+            self.imageView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.circle.fill"]];
             self.imageView.contentMode = UIViewContentModeScaleAspectFit;
-            self.imageView.tintColor = [[UIColor whiteColor] colorWithAlphaComponent:0.8];
+            self.imageView.tintColor = [UIColor colorWithRed:1.0 green:0.24 blue:0.33 alpha:0.9];
             self.imageView.translatesAutoresizingMaskIntoConstraints = NO;
             [self.tableView addSubview:self.imageView];
 
             self.label = [[UILabel alloc] initWithFrame:CGRectZero];
-            self.label.text = LOC(@"EMPTY");
-            self.label.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.8];
+            self.label.text = @"Your offline library is ready.\nSongs you download will appear here.";
+            self.label.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.72];
             self.label.numberOfLines = 0;
-            self.label.font = [UIFont systemFontOfSize:16];
+            self.label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
             self.label.textAlignment = NSTextAlignmentCenter;
             self.label.translatesAutoresizingMaskIntoConstraints = NO;
             [self.label sizeToFit];
@@ -281,7 +287,9 @@
             return 0;
         }
     }
-    return UITableViewAutomaticDimension;
+    if (self.segmentedControl.selectedSegmentIndex == 0 && indexPath.section == 0) return 78;
+    if (self.segmentedControl.selectedSegmentIndex == 1 && indexPath.section == 1) return 72;
+    return 64;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -304,11 +312,30 @@
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"Cell"];
     }
 
-    cell.backgroundColor = [UIColor colorWithRed:20/255.0 green:20/255.0 blue:20/255.0 alpha:1.0];
+    cell.backgroundColor = [UIColor clearColor];
+    cell.contentView.backgroundColor = [UIColor clearColor];
     cell.textLabel.textColor = [UIColor whiteColor];
     cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.6];
+    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    cell.detailTextLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
     cell.imageView.image = nil;
+    cell.imageView.backgroundColor = UIColor.clearColor;
+    cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
+    cell.layoutMargins = UIEdgeInsetsMake(8, 16, 8, 16);
+    cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
+    cell.imageView.clipsToBounds = YES;
+    cell.imageView.layer.cornerRadius = 10;
+    UIView *cardBackground = [UIView new];
+    cardBackground.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+    cardBackground.layer.cornerRadius = 15;
+    cardBackground.layer.borderWidth = 0.5;
+    cardBackground.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
+    cell.backgroundView = cardBackground;
+    UIView *selectedBackground = [UIView new];
+    selectedBackground.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16];
+    selectedBackground.layer.cornerRadius = 15;
+    cell.selectedBackgroundView = selectedBackground;
 
     if (self.segmentedControl.selectedSegmentIndex == 0) {
         // Tracks view
@@ -329,7 +356,7 @@
             cell.imageView.image = artwork;
             cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
             cell.imageView.clipsToBounds = YES;
-            cell.imageView.layer.cornerRadius = 6;
+            cell.imageView.layer.cornerRadius = 10;
 
             YTMOfflinePlayerManager *manager = [YTMOfflinePlayerManager sharedManager];
             BOOL isCurrentPlaying = [manager.currentFileName isEqualToString:fileName] && manager.isPlaying;
@@ -341,12 +368,12 @@
                 cell.detailTextLabel.text = components.count >= 2 ? components[0] : @"Offline Track";
                 cell.accessoryView = nil;
                 cell.accessoryType = isSelectedForDeletion ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-                cell.tintColor = [UIColor systemRedColor];
+                cell.tintColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.40 alpha:1.0];
             } else if (isCurrentPlaying) {
-                cell.textLabel.textColor = [UIColor systemRedColor];
-                cell.detailTextLabel.text = [NSString stringWithFormat:@"▶ NOW PLAYING • %@", cell.detailTextLabel.text ?: @"Offline Track"];
+                cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.43 alpha:1.0];
+                cell.detailTextLabel.text = [NSString stringWithFormat:@"NOW PLAYING · %@", cell.detailTextLabel.text ?: @"Offline Track"];
                 UIImageView *playingBadge = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"speaker.wave.3.fill"]];
-                playingBadge.tintColor = [UIColor systemRedColor];
+                playingBadge.tintColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.43 alpha:1.0];
                 playingBadge.frame = CGRectMake(0, 0, 24, 24);
                 cell.accessoryView = playingBadge;
                 cell.accessoryType = UITableViewCellAccessoryNone;
@@ -356,7 +383,7 @@
                 UIButton *addBtn = [UIButton buttonWithType:UIButtonTypeSystem];
                 addBtn.frame = CGRectMake(0, 0, 36, 36);
                 [addBtn setImage:[UIImage systemImageNamed:@"plus.circle.fill"] forState:UIControlStateNormal];
-                addBtn.tintColor = [UIColor systemRedColor];
+                addBtn.tintColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.43 alpha:1.0];
                 addBtn.tag = indexPath.row;
                 [addBtn addTarget:self action:@selector(didTapAddTrackToPlaylistButton:) forControlEvents:UIControlEventTouchUpInside];
                 cell.accessoryView = addBtn;
@@ -381,7 +408,7 @@
                     NSString *delTitle = LOC(@"DELETE_ALL");
                     if ([delTitle isEqualToString:@"DELETE_ALL"]) delTitle = @"Delete All Downloads";
                     cell.textLabel.text = delTitle;
-                    cell.textLabel.textColor = [UIColor systemRedColor];
+                    cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.43 alpha:1.0];
                     cell.detailTextLabel.text = nil;
                 }
             }
@@ -391,10 +418,10 @@
         cell.accessoryView = nil;
         if (indexPath.section == 0) {
             cell.textLabel.text = @"+ Create New Playlist";
-            cell.textLabel.textColor = [UIColor systemBlueColor];
+            cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.42 blue:0.49 alpha:1.0];
             cell.detailTextLabel.text = nil;
             cell.imageView.image = [UIImage systemImageNamed:@"plus.circle.fill"];
-            cell.imageView.tintColor = [UIColor systemBlueColor];
+            cell.imageView.tintColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.40 alpha:1.0];
         } else {
             NSArray *playlists = [YTMDownloadMetadata allPlaylists];
             if (indexPath.row < playlists.count) {
@@ -402,8 +429,11 @@
                 NSArray *tracks = [YTMDownloadMetadata tracksForPlaylist:pName];
                 cell.textLabel.text = pName;
                 cell.detailTextLabel.text = [NSString stringWithFormat:@"%lu tracks", (unsigned long)tracks.count];
-                cell.imageView.image = [UIImage systemImageNamed:@"music.note.list"];
-                cell.imageView.tintColor = [UIColor redColor];
+                NSString *coverFile = tracks.firstObject;
+                UIImage *cover = coverFile.length > 0 ? [[YTMOfflinePlayerManager sharedManager] artworkForAudioName:coverFile] : nil;
+                cell.imageView.image = cover ?: [UIImage systemImageNamed:@"music.note.list"];
+                cell.imageView.tintColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.40 alpha:1.0];
+                cell.imageView.backgroundColor = cover ? UIColor.clearColor : [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
                 cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             }
         }
@@ -644,7 +674,7 @@
         IMP imp = [alertClass methodForSelector:sel];
         id (*func)(id, SEL, id, id) = (id (*)(id, SEL, id, id))imp;
         YTAlertView *alertView = func(alertClass, sel, deleteBlock, LOC(@"DELETE"));
-        alertView.title = @"YTMusicUltimate";
+        alertView.title = @"MaxMusic";
         alertView.subtitle = [NSString stringWithFormat:LOC(@"DELETE_MESSAGE"), [fileName stringByDeletingPathExtension]];
         [alertView show];
     } else {
@@ -695,7 +725,7 @@
         IMP imp = [alertClass methodForSelector:sel];
         id (*func)(id, SEL, id, id) = (id (*)(id, SEL, id, id))imp;
         YTAlertView *alertView = func(alertClass, sel, removeAllBlock, LOC(@"DELETE_ALL"));
-        alertView.title = @"YTMusicUltimate";
+        alertView.title = @"MaxMusic";
         alertView.subtitle = LOC(@"DELETE_ALL_MESSAGE");
         [alertView show];
     } else {
@@ -709,3 +739,4 @@
 }
 
 @end
+

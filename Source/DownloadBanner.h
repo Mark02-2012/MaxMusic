@@ -26,6 +26,7 @@ typedef NS_ENUM(NSInteger, YTMUBannerResult) {
 
 - (void)setProgress:(float)progress animated:(BOOL)animated;
 - (void)showResult:(YTMUBannerResult)result title:(NSString *)title;
+- (void)showCompletionWithResult:(YTMUBannerResult)result title:(NSString *)title detail:(NSString *)detail;
 - (void)showCancelling;
 - (void)dismiss;
 

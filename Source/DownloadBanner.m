@@ -78,6 +78,7 @@ static UIColor *YTMUBannerAccent(void) {
     BOOL _collapsed;
     BOOL _dismissing;
     BOOL _cancelling;
+    BOOL _finished;
 }
 
 + (instancetype)presentInWindow:(UIWindow *)window {
@@ -216,7 +217,8 @@ static UIColor *YTMUBannerAccent(void) {
     _closeButton.layer.cornerRadius = close / 2.0;
 
     CGFloat textX = CGRectGetMaxX(_ring.frame) + 12;
-    CGFloat textWidth = CGRectGetMinX(_closeButton.frame) - 10 - textX;
+    CGFloat textRight = _closeButton.hidden ? (bounds.size.width - 16.0) : (CGRectGetMinX(_closeButton.frame) - 10.0);
+    CGFloat textWidth = textRight - textX;
     BOOL hasResult = _resultLabel.attributedText.length > 0;
     CGFloat lines = hasResult ? 54.0 : 38.0;
     CGFloat y = (bounds.size.height - lines) / 2.0;
@@ -334,6 +336,32 @@ static UIColor *YTMUBannerAccent(void) {
     if (wasEmpty) {
         [UIView animateWithDuration:0.25 animations:^{ [self setNeedsLayout]; [self layoutIfNeeded]; }];
     }
+}
+
+- (void)showCompletionWithResult:(YTMUBannerResult)result title:(NSString *)title detail:(NSString *)detail {
+    _finished = YES;
+    _cancelling = NO;
+    _closeButton.hidden = YES;
+    _closeButton.enabled = NO;
+    self.title = title.length > 0 ? title : @"Download complete";
+    self.trackName = detail;
+    [self setProgress:1.0 animated:YES];
+
+    NSString *symbol = result == YTMUBannerResultSkipped ? @"exclamationmark.circle.fill" : @"checkmark";
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightBold];
+    _icon.image = [UIImage systemImageNamed:symbol withConfiguration:config];
+    _icon.tintColor = result == YTMUBannerResultSkipped ? [UIColor colorWithRed:1.0 green:0.42 blue:0.38 alpha:1.0] : [UIColor colorWithRed:0.20 green:0.84 blue:0.42 alpha:1.0];
+    [self showResult:result title:nil];
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+    [self bringToFront];
+    if (_collapsed) [self applyCollapsed:NO];
+
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self_ = weakSelf;
+        if (self_ && self_->_finished) [self_ dismiss];
+    });
 }
 
 - (void)showCancelling {

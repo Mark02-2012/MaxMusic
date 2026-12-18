@@ -17,12 +17,35 @@
 
     self.navigationItem.leftBarButtonItem = closeButton;
     self.navigationItem.rightBarButtonItem = applyButton;
+    self.navigationController.navigationBar.tintColor = [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
+    self.navigationController.navigationBar.titleTextAttributes = @{
+        NSForegroundColorAttributeName: [UIColor whiteColor],
+        NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]
+    };
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
+    self.view.backgroundColor = [UIColor colorWithRed:8/255.0 green:8/255.0 blue:10/255.0 alpha:1.0];
+    self.tableView.backgroundColor = self.view.backgroundColor;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.tintColor = [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
     [self.view addSubview:self.tableView];
+
+    UIView *intro = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 88)];
+    UILabel *introLabel = [UILabel new];
+    introLabel.text = @"Playback, tabs and appearance";
+    introLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    introLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.66];
+    introLabel.frame = CGRectMake(20, 18, self.view.bounds.size.width - 40, 24);
+    introLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [intro addSubview:introLabel];
+    UIView *accent = [[UIView alloc] initWithFrame:CGRectMake(20, 57, 48, 3)];
+    accent.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0];
+    accent.layer.cornerRadius = 1.5;
+    [intro addSubview:accent];
+    self.tableView.tableHeaderView = intro;
 
     [NSLayoutConstraint activateConstraints:@[
         [self.tableView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
@@ -50,7 +73,13 @@
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return section == 3 ? LOC(@"LINKS") : nil;
+    switch (section) {
+        case 0: return @"GENERAL";
+        case 1: return @"PERSONALIZE";
+        case 2: return @"STORAGE";
+        case 3: return LOC(@"LINKS");
+        default: return nil;
+    }
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
@@ -59,7 +88,7 @@
     } if (section == 3) {
         NSDictionary *infoDictionary = [[NSBundle mainBundle] infoDictionary];
         NSString *appVersion = infoDictionary[@"CFBundleShortVersionString"];
-        return [NSString stringWithFormat:@"\nYouTubeMusic: v%@\nYTMusicUltimate: v%@", appVersion, @(OS_STRINGIFY(TWEAK_VERSION))];
+        return [NSString stringWithFormat:@"\nYouTube Music: v%@\nMaxMusic: v%@", appVersion, @(OS_STRINGIFY(TWEAK_VERSION))];
     }
 
     return nil;
@@ -69,6 +98,48 @@
     if (section == 3) {
         UITableViewHeaderFooterView *footer = (UITableViewHeaderFooterView *)view;
         footer.textLabel.textAlignment = NSTextAlignmentCenter;
+    }
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
+    UITableViewHeaderFooterView *header = (UITableViewHeaderFooterView *)view;
+    header.textLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.52];
+    header.textLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    if (header.textLabel.text.length > 0) {
+        header.textLabel.attributedText = [[NSAttributedString alloc] initWithString:header.textLabel.text attributes:@{
+            NSFontAttributeName: header.textLabel.font,
+            NSForegroundColorAttributeName: header.textLabel.textColor,
+            NSKernAttributeName: @1.0
+        }];
+    }
+}
+
+- (void)styleCell:(UITableViewCell *)cell accentColor:(UIColor *)accentColor assetImage:(BOOL)assetImage {
+    cell.backgroundColor = [UIColor clearColor];
+    cell.contentView.backgroundColor = [UIColor clearColor];
+    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    if (cell.textLabel.textColor == nil || [cell.textLabel.textColor isEqual:[UIColor labelColor]]) {
+        cell.textLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+    }
+    cell.detailTextLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
+    cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.58];
+    cell.tintColor = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
+    UIView *card = [UIView new];
+    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+    card.layer.cornerRadius = 14;
+    card.layer.borderWidth = 0.5;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
+    cell.backgroundView = card;
+    UIView *selected = [UIView new];
+    selected.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
+    selected.layer.cornerRadius = 14;
+    cell.selectedBackgroundView = selected;
+    if (!assetImage) {
+        UIColor *iconAccent = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
+        cell.imageView.tintColor = iconAccent;
+        cell.imageView.backgroundColor = [iconAccent colorWithAlphaComponent:0.12];
+        cell.imageView.layer.cornerRadius = 9;
+        cell.imageView.clipsToBounds = YES;
     }
 }
 
@@ -115,6 +186,7 @@
         [masterSwitch addTarget:self action:@selector(toggleMasterSwitch:) forControlEvents:UIControlEventValueChanged];
         masterSwitch.on = [YTMUltimateDict[@"YTMUltimateIsEnabled"] boolValue];
         cell.accessoryView = masterSwitch;
+        [self styleCell:cell accentColor:[UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0] assetImage:NO];
 
         return cell;
     }
@@ -136,6 +208,7 @@
         cell.detailTextLabel.numberOfLines = 0;
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         cell.imageView.image = [UIImage systemImageNamed:settingData[@"image"]];
+        [self styleCell:cell accentColor:[UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0] assetImage:NO];
 
         return cell;
     }
@@ -154,7 +227,8 @@
 
         cell.accessoryView = cache;
         cell.imageView.image = [UIImage systemImageNamed:@"trash"];
-        cell.imageView.tintColor = [UIColor redColor];
+        cell.imageView.tintColor = [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
+        [self styleCell:cell accentColor:[UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0] assetImage:NO];
 
         return cell;
     }
@@ -172,7 +246,7 @@
         NSDictionary *settingData = settingsData[indexPath.row];
 
         cell.textLabel.text = settingData[@"text"];
-        cell.textLabel.textColor = [UIColor systemBlueColor];
+        cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.48 blue:0.55 alpha:1.0];
         cell.textLabel.adjustsFontSizeToFitWidth = YES;
         cell.detailTextLabel.text = settingData[@"detail"];
         cell.detailTextLabel.numberOfLines = 0;
@@ -180,6 +254,8 @@
         UIImage *image = [UIImage imageWithContentsOfFile:[NSBundle.ytmu_defaultBundle pathForResource:settingData[@"image"] ofType:@"png" inDirectory:@"icons"]];
         cell.imageView.image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
         cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
+        [self styleCell:cell accentColor:[UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0] assetImage:YES];
+        cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.48 blue:0.55 alpha:1.0];
 
         return cell;
     }
@@ -244,7 +320,7 @@
         NSArray *urls = @[@"https://twitter.com/ginsudev",
                         @"https://twitter.com/dayanch96",
                         @"https://discord.gg/VN9ZSeMhEW",
-                        @"https://github.com/dayanch96/YTMusicUltimate"];
+                        @"https://github.com/Mark02-2012/MaxMusic"];
 
         if (indexPath.row >= 0 && indexPath.row < urls.count) {
             NSURL *url = [NSURL URLWithString:urls[indexPath.row]];
@@ -259,7 +335,7 @@
 
 #pragma mark - Nav bar stuff
 - (NSString *)title {
-    return @"YTMusicUltimate";
+    return @"MaxMusic";
 }
 
 - (void)closeButtonTapped:(id)sender {
@@ -292,3 +368,4 @@
 }
 
 @end
+

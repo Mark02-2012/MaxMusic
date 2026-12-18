@@ -1,6 +1,7 @@
 #import "YTMOfflinePlayerViewController.h"
 #import "YTMOfflinePlayerManager.h"
 #import "../Headers/Localization.h"
+#import <QuartzCore/QuartzCore.h>
 
 @interface YTMOfflinePlayerViewController () <UITableViewDelegate, UITableViewDataSource>
 @property (nonatomic, strong) UIButton *dismissButton;
@@ -21,6 +22,7 @@
 
 @property (nonatomic, strong) UILabel *queueHeaderLabel;
 @property (nonatomic, strong) UITableView *queueTableView;
+@property (nonatomic, strong) CAGradientLayer *backgroundGradient;
 
 @property (nonatomic, assign) BOOL isScrubbing;
 @end
@@ -30,11 +32,25 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     
-    self.view.backgroundColor = [UIColor colorWithRed:12/255.0 green:12/255.0 blue:14/255.0 alpha:1.0];
+    self.view.backgroundColor = [UIColor colorWithRed:10/255.0 green:10/255.0 blue:13/255.0 alpha:1.0];
+    self.backgroundGradient = [CAGradientLayer layer];
+    self.backgroundGradient.colors = @[
+        (id)[UIColor colorWithRed:0.19 green:0.035 blue:0.075 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.075 green:0.055 blue:0.075 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.035 green:0.035 blue:0.045 alpha:1.0].CGColor
+    ];
+    self.backgroundGradient.startPoint = CGPointMake(0.5, 0.0);
+    self.backgroundGradient.endPoint = CGPointMake(0.5, 1.0);
+    [self.view.layer insertSublayer:self.backgroundGradient atIndex:0];
     
     [self setupUI];
     [self setupNotifications];
     [self updateUI];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.backgroundGradient.frame = self.view.bounds;
 }
 
 - (void)dealloc {
@@ -47,40 +63,48 @@
     self.dismissButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.dismissButton setImage:[UIImage systemImageNamed:@"chevron.down"] forState:UIControlStateNormal];
     self.dismissButton.tintColor = [UIColor whiteColor];
+    self.dismissButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    self.dismissButton.layer.cornerRadius = 16;
     [self.dismissButton addTarget:self action:@selector(didTapDismiss) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.dismissButton];
     
     // Header title
     self.headerTitleLabel = [[UILabel alloc] init];
     self.headerTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.headerTitleLabel.text = LOC(@"NOW_PLAYING") ?: @"NOW PLAYING";
-    self.headerTitleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-    self.headerTitleLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.6];
+    self.headerTitleLabel.text = @"OFFLINE PLAYER";
+    self.headerTitleLabel.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
+    self.headerTitleLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.86];
     self.headerTitleLabel.textAlignment = NSTextAlignmentCenter;
+    self.headerTitleLabel.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.22];
+    self.headerTitleLabel.layer.cornerRadius = 9;
+    self.headerTitleLabel.clipsToBounds = YES;
     [self.view addSubview:self.headerTitleLabel];
     
     // Artwork Image View
     self.artworkImageView = [[UIImageView alloc] init];
     self.artworkImageView.translatesAutoresizingMaskIntoConstraints = NO;
     self.artworkImageView.contentMode = UIViewContentModeScaleAspectFill;
-    self.artworkImageView.layer.cornerRadius = 14;
+    self.artworkImageView.layer.cornerRadius = 20;
     self.artworkImageView.clipsToBounds = YES;
-    self.artworkImageView.backgroundColor = [UIColor colorWithWhite:0.15 alpha:1.0];
+    self.artworkImageView.backgroundColor = [UIColor colorWithWhite:0.14 alpha:1.0];
     
     // Artwork container for shadow
     UIView *artworkContainer = [[UIView alloc] init];
     artworkContainer.translatesAutoresizingMaskIntoConstraints = NO;
-    artworkContainer.layer.shadowColor = [UIColor blackColor].CGColor;
-    artworkContainer.layer.shadowOffset = CGSizeMake(0, 8);
-    artworkContainer.layer.shadowRadius = 14;
-    artworkContainer.layer.shadowOpacity = 0.5;
+    artworkContainer.layer.cornerRadius = 20;
+    artworkContainer.layer.borderWidth = 0.5;
+    artworkContainer.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    artworkContainer.layer.shadowColor = [UIColor colorWithRed:0.9 green:0.08 blue:0.2 alpha:1.0].CGColor;
+    artworkContainer.layer.shadowOffset = CGSizeMake(0, 10);
+    artworkContainer.layer.shadowRadius = 24;
+    artworkContainer.layer.shadowOpacity = 0.22;
     [artworkContainer addSubview:self.artworkImageView];
     [self.view addSubview:artworkContainer];
     
     // Track Title
     self.titleLabel = [[UILabel alloc] init];
     self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.titleLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    self.titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBold];
     self.titleLabel.textColor = [UIColor whiteColor];
     self.titleLabel.numberOfLines = 1;
     self.titleLabel.textAlignment = NSTextAlignmentLeft;
@@ -90,14 +114,14 @@
     self.artistLabel = [[UILabel alloc] init];
     self.artistLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.artistLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
-    self.artistLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.7];
+    self.artistLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.64];
     self.artistLabel.textAlignment = NSTextAlignmentLeft;
     [self.view addSubview:self.artistLabel];
     
     // Scrubber Slider
     self.timeSlider = [[UISlider alloc] init];
     self.timeSlider.translatesAutoresizingMaskIntoConstraints = NO;
-    self.timeSlider.minimumTrackTintColor = [UIColor redColor];
+    self.timeSlider.minimumTrackTintColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0];
     self.timeSlider.maximumTrackTintColor = [[UIColor whiteColor] colorWithAlphaComponent:0.2];
     self.timeSlider.thumbTintColor = [UIColor whiteColor];
     [self.timeSlider addTarget:self action:@selector(sliderTouchDown) forControlEvents:UIControlEventTouchDown];
@@ -125,6 +149,9 @@
     self.shuffleButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.shuffleButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.shuffleButton setImage:[UIImage systemImageNamed:@"shuffle"] forState:UIControlStateNormal];
+    self.shuffleButton.tintColor = [[UIColor whiteColor] colorWithAlphaComponent:0.64];
+    self.shuffleButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    self.shuffleButton.layer.cornerRadius = 14;
     [self.shuffleButton addTarget:self action:@selector(didTapShuffle) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.shuffleButton];
     
@@ -137,9 +164,13 @@
     
     self.playPauseButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.playPauseButton.translatesAutoresizingMaskIntoConstraints = NO;
-    self.playPauseButton.backgroundColor = [UIColor whiteColor];
-    self.playPauseButton.tintColor = [UIColor blackColor];
+    self.playPauseButton.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0];
+    self.playPauseButton.tintColor = [UIColor whiteColor];
     self.playPauseButton.layer.cornerRadius = 28;
+    self.playPauseButton.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0].CGColor;
+    self.playPauseButton.layer.shadowOpacity = 0.32;
+    self.playPauseButton.layer.shadowRadius = 12;
+    self.playPauseButton.layer.shadowOffset = CGSizeMake(0, 5);
     self.playPauseButton.clipsToBounds = YES;
     [self.playPauseButton addTarget:self action:@selector(didTapPlayPause) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.playPauseButton];
@@ -154,6 +185,9 @@
     self.repeatButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.repeatButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.repeatButton setImage:[UIImage systemImageNamed:@"repeat"] forState:UIControlStateNormal];
+    self.repeatButton.tintColor = [[UIColor whiteColor] colorWithAlphaComponent:0.64];
+    self.repeatButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    self.repeatButton.layer.cornerRadius = 14;
     [self.repeatButton addTarget:self action:@selector(didTapRepeat) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.repeatButton];
     
@@ -162,7 +196,7 @@
     self.queueHeaderLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.queueHeaderLabel.text = @"UP NEXT";
     self.queueHeaderLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
-    self.queueHeaderLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.5];
+    self.queueHeaderLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.78];
     [self.view addSubview:self.queueHeaderLabel];
     
     // Queue Table View
@@ -329,7 +363,7 @@
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return 48;
+    return 62;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -340,12 +374,19 @@
         cell.backgroundColor = [UIColor clearColor];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         cell.textLabel.textColor = [UIColor whiteColor];
-        cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
-        cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.6];
+        cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.56];
         cell.detailTextLabel.font = [UIFont systemFontOfSize:12];
         cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
         cell.imageView.clipsToBounds = YES;
-        cell.imageView.layer.cornerRadius = 4;
+        cell.imageView.layer.cornerRadius = 9;
+        UIView *card = [UIView new];
+        card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+        card.layer.cornerRadius = 13;
+        card.layer.borderWidth = 0.5;
+        card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.07].CGColor;
+        cell.backgroundView = card;
+        cell.layoutMargins = UIEdgeInsetsMake(5, 14, 5, 14);
     }
     
     YTMOfflinePlayerManager *manager = [YTMOfflinePlayerManager sharedManager];
@@ -361,9 +402,9 @@
     cell.imageView.image = [manager artworkForAudioName:fileName];
     
     if (indexPath.row == manager.currentIndex) {
-        cell.textLabel.textColor = [UIColor redColor];
+        cell.textLabel.textColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.40 alpha:1.0];
         cell.accessoryType = UITableViewCellAccessoryCheckmark;
-        cell.tintColor = [UIColor redColor];
+        cell.tintColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.40 alpha:1.0];
     } else {
         cell.textLabel.textColor = [UIColor whiteColor];
         cell.accessoryType = UITableViewCellAccessoryNone;
@@ -422,3 +463,4 @@
 }
 
 @end
+

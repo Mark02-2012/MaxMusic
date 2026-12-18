@@ -2598,9 +2598,24 @@ static NSString *ytmuSkipToNextTrack(void) {
 @property (nonatomic, strong) MBProgressHUD *hud;   // main thread only
 @property (nonatomic, copy) NSString *hudTrackName;    // main thread only
 @property (nonatomic, strong) UIImage *hudLastChip;    // main thread only
-// Playlist downloads show this banner instead of the HUD. Main thread only.
+// Every audio download uses the top banner. Main thread only.
 @property (nonatomic, strong) YTMUDownloadBanner *banner;
+- (void)showOneShotResult:(YTMUBannerResult)result title:(NSString *)title detail:(NSString *)detail;
+- (void)finishProgressWithResult:(YTMUBannerResult)result title:(NSString *)title detail:(NSString *)detail;
 @end
+
+static UIWindow *ytmuActiveWindow(void) {
+    UIApplication *application = [UIApplication sharedApplication];
+    UIWindow *keyWindow = application.keyWindow;
+    if (keyWindow) return keyWindow;
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in application.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]] || scene.activationState != UISceneActivationStateForegroundActive) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) if (window.isKeyWindow) return window;
+        }
+    }
+    return application.windows.firstObject;
+}
 
 // Result chip shown under the current track: how the previous one went.
 typedef NS_ENUM(NSInteger, YTMULastResult) {
@@ -2737,7 +2752,6 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
 }
 
 - (void)showLastResult:(YTMULastResult)kind title:(NSString *)title {
-    if (self.batchCount <= 1) return;   // single songs get the final Done/Oops screen instead
     dispatch_async(dispatch_get_main_queue(), ^{
         if (self.banner) {
             if (self.cancelRequested) return;
@@ -2803,13 +2817,12 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
     });
 }
 
-#pragma mark Banner (playlists)
+#pragma mark Download notification banner
 
-// Playlist downloads (play-through and native) use the banner; single songs
-// keep the HUD above. Main thread.
+// All audio downloads use the top notification. Main thread.
 - (void)showBannerForTotal:(NSUInteger)total {
     [self.banner dismiss];
-    self.banner = [YTMUDownloadBanner presentInWindow:[UIApplication sharedApplication].keyWindow];
+    self.banner = [YTMUDownloadBanner presentInWindow:ytmuActiveWindow()];
     if (!self.banner) {
         [self showHUDForTotal:total];
         return;
@@ -2824,6 +2837,29 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
             [MobileFFmpeg cancel];
         });
     };
+}
+
+- (void)showOneShotResult:(YTMUBannerResult)result title:(NSString *)title detail:(NSString *)detail {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self showOneShotResult:result title:title detail:detail]; });
+        return;
+    }
+    YTMUDownloadBanner *banner = [YTMUDownloadBanner presentInWindow:ytmuActiveWindow()];
+    [banner showCompletionWithResult:result title:title detail:detail];
+}
+
+- (void)finishProgressWithResult:(YTMUBannerResult)result title:(NSString *)title detail:(NSString *)detail {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self finishProgressWithResult:result title:title detail:detail]; });
+        return;
+    }
+    [self.hud hideAnimated:YES];
+    self.hud = nil;
+    if (!self.banner) {
+        [self showOneShotResult:result title:title detail:detail];
+        return;
+    }
+    [self.banner showCompletionWithResult:result title:title detail:detail];
 }
 
 // Main thread.
@@ -2852,7 +2888,7 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
     YTMU_PLAYLIST_LOG(@"==== Download queue: %lu track(s)%@", (unsigned long)total, playlistName.length ? [NSString stringWithFormat:@" into '%@'", playlistName] : @"");
 
     dispatch_sync(dispatch_get_main_queue(), ^{
-        [self showHUDForTotal:total];
+        [self showBannerForTotal:total];
         if (playlistName.length > 0) [YTMDownloadMetadata createPlaylistNamed:playlistName];
     });
 
@@ -2958,43 +2994,28 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
 
     BOOL single = (total == 1 && playlistName.length == 0);
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.hud hideAnimated:YES];
-        self.hud = nil;
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ReloadDataNotification" object:nil];
-
-        if (single && !cancelled && okCount == 1) {
-            MBProgressHUD *done = [MBProgressHUD showHUDAddedTo:[UIApplication sharedApplication].keyWindow animated:YES];
-            done.mode = MBProgressHUDModeCustomView;
-            UIImageView *check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark"]];
-            check.contentMode = UIViewContentModeScaleAspectFit;
-            check.tintColor = [[UIColor labelColor] colorWithAlphaComponent:0.7];
-            done.customView = check;
-            done.label.text = LOC(@"DONE");
-            [done hideAnimated:YES afterDelay:2.5];
-            return;
-        }
-
-        YTAlertView *alertView = [NSClassFromString(@"YTAlertView") infoDialog];
+        YTMUBannerResult bannerResult = (cancelled || failCount > 0) ? YTMUBannerResultSkipped : YTMUBannerResultSaved;
+        NSString *title = nil;
+        NSString *detail = nil;
         if (cancelled) {
-            alertView.title = @"Download Cancelled";
-            alertView.subtitle = [NSString stringWithFormat:@"Downloaded %lu of %lu tracks before cancelling.", (unsigned long)okCount, (unsigned long)total];
+            title = @"Download paused";
+            detail = [NSString stringWithFormat:@"Saved %lu of %lu songs.", (unsigned long)okCount, (unsigned long)total];
         } else if (single) {
-            alertView.title = LOC(@"OOPS");
-            alertView.subtitle = [NSString stringWithFormat:@"Download failed: %@. Details are in YTMusicUltimate/playlist_log.txt.", lastError ?: @"Unknown error"];
-        } else {
-            NSString *partialNote = partial ? @" The end of the list may not have loaded, so some tracks could be missing." : @"";
-            alertView.title = @"Playlist Download Complete";
-            if (failCount == 0) {
-                alertView.subtitle = [NSString stringWithFormat:@"Downloaded %lu tracks to '%@'.%@", (unsigned long)okCount, playlistName ?: @"Downloads", partialNote];
+            if (okCount == 1) {
+                title = @"Song downloaded";
+                detail = tracks.firstObject.title.length > 0 ? tracks.firstObject.title : @"Saved to Downloads";
             } else {
-                alertView.subtitle = [NSString stringWithFormat:@"Downloaded %lu tracks, %lu failed. Last error: %@. Details are in YTMusicUltimate/playlist_log.txt.%@", (unsigned long)okCount, (unsigned long)failCount, lastError, partialNote];
+                title = @"Download failed";
+                detail = lastError ?: @"See playlist_log.txt for details.";
             }
-            if (stopReason) {
-                alertView.title = @"Download Stopped";
-                alertView.subtitle = [alertView.subtitle stringByAppendingFormat:@" %@", stopReason];
-            }
+        } else {
+            title = stopReason ? @"Download stopped" : (failCount ? @"Playlist downloaded with skips" : @"Playlist downloaded");
+            detail = [NSString stringWithFormat:@"%lu saved · %lu failed · %@%@", (unsigned long)okCount, (unsigned long)failCount,
+                playlistName ?: @"Downloads", partial ? @" · list may be incomplete" : @""];
+            if (stopReason) detail = [detail stringByAppendingFormat:@" · %@", stopReason];
         }
-        [alertView show];
+        [self finishProgressWithResult:bannerResult title:title detail:detail];
     });
 }
 
@@ -3107,10 +3128,8 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
     YTMU_PLAYLIST_LOG(@"Play-through '%@': %lu songs, %lu already downloaded, %lu to go", playlistName, (unsigned long)allIds.count, (unsigned long)alreadyHad, (unsigned long)pending.count);
 
     if (pending.count == 0) {
-        YTAlertView *alert = [NSClassFromString(@"YTAlertView") infoDialog];
-        alert.title = @"Already Downloaded";
-        alert.subtitle = [NSString stringWithFormat:@"All %lu songs in '%@' are already on your phone, and they've been added to the playlist.", (unsigned long)allIds.count, playlistName];
-        [alert show];
+        [self showOneShotResult:YTMUBannerResultAlreadyHad title:@"Playlist already saved"
+                         detail:[NSString stringWithFormat:@"All %lu songs are in %@.", (unsigned long)allIds.count, playlistName]];
         return;
     }
 
@@ -3246,7 +3265,6 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
         (unsigned long)okCount, (unsigned long)failCount, (unsigned long)notReached, (unsigned long)instantSkips, cancelled ? @"yes" : @"no", stopReason ?: @"finished");
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self hideProgressUI];
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ReloadDataNotification" object:nil];
 
         NSMutableArray<NSString *> *lines = [NSMutableArray array];
@@ -3257,10 +3275,9 @@ static UIImage *ytmuResultChipImage(YTMULastResult kind, NSString *title) {
         if (stopReason) [lines addObject:stopReason];
         if (partial) [lines addObject:@"The end of the list may not have loaded, so some songs could be missing."];
 
-        YTAlertView *alert = [NSClassFromString(@"YTAlertView") infoDialog];
-        alert.title = cancelled ? @"Download Cancelled" : (stopReason ? @"Download Stopped" : @"Playlist Download Complete");
-        alert.subtitle = [lines componentsJoinedByString:@" "];
-        [alert show];
+        YTMUBannerResult result = (cancelled || stopReason.length > 0 || failCount > 0 || notReached > 0) ? YTMUBannerResultSkipped : YTMUBannerResultSaved;
+        NSString *title = cancelled ? @"Download paused" : (stopReason ? @"Download stopped" : (failCount ? @"Playlist downloaded with skips" : @"Playlist downloaded"));
+        [self finishProgressWithResult:result title:title detail:[lines componentsJoinedByString:@" "]];
     });
 }
 
@@ -3391,10 +3408,8 @@ static NSString *ytmuPlayabilitySummary(id playerData) {
     YTMU_PLAYLIST_LOG(@"[native] '%@': %lu songs, %lu already downloaded, %lu to go", playlistName, (unsigned long)allIds.count, (unsigned long)alreadyHad, (unsigned long)pending.count);
 
     if (pending.count == 0) {
-        YTAlertView *alert = [NSClassFromString(@"YTAlertView") infoDialog];
-        alert.title = @"Already Downloaded";
-        alert.subtitle = [NSString stringWithFormat:@"All %lu songs in '%@' are already on your phone, and they've been added to the playlist.", (unsigned long)allIds.count, playlistName];
-        [alert show];
+        [self showOneShotResult:YTMUBannerResultAlreadyHad title:@"Playlist already saved"
+                         detail:[NSString stringWithFormat:@"All %lu songs are in %@.", (unsigned long)allIds.count, playlistName]];
         return;
     }
 
@@ -3545,7 +3560,6 @@ static NSString *ytmuPlayabilitySummary(id playerData) {
 
     BOOL canFallBack = !cancelled && (offerFallback || failCount > 0);
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self hideProgressUI];
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ReloadDataNotification" object:nil];
 
         NSMutableArray<NSString *> *lines = [NSMutableArray array];
@@ -3559,13 +3573,13 @@ static NSString *ytmuPlayabilitySummary(id playerData) {
         NSString *title = cancelled ? @"Download Cancelled" : (stopReason ? @"Download Stopped" : @"Playlist Download Complete");
         if (canFallBack) {
             [lines addObject:@"\n\nDownload the rest by playing through the playlist? Songs already saved are skipped."];
+            [self hideProgressUI];
             [self offerPlayThroughForTracks:allTracks playlistName:playlistName partial:partial title:title message:[lines componentsJoinedByString:@" "]];
             return;
         }
-        YTAlertView *alert = [NSClassFromString(@"YTAlertView") infoDialog];
-        alert.title = title;
-        alert.subtitle = [lines componentsJoinedByString:@" "];
-        [alert show];
+        YTMUBannerResult result = (cancelled || stopReason.length > 0 || failCount > 0 || notReached > 0) ? YTMUBannerResultSkipped : YTMUBannerResultSaved;
+        NSString *bannerTitle = cancelled ? @"Download paused" : (stopReason ? @"Download stopped" : (failCount ? @"Playlist downloaded with skips" : @"Playlist downloaded"));
+        [self finishProgressWithResult:result title:bannerTitle detail:[lines componentsJoinedByString:@" "]];
     });
 }
 
