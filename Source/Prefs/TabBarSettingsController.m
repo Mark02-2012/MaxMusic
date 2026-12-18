@@ -142,6 +142,9 @@
 
     [YTMUltimateDict setObject:@([sender isOn]) forKey:data[@"key"]];
     [defaults setObject:YTMUltimateDict forKey:@"YTMUltimate"];
+    if ([data[@"key"] isEqualToString:@"noTabBarLabels"]) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"MaxMusicTabBarLabelsChanged" object:nil];
+    }
 }
 
 @end

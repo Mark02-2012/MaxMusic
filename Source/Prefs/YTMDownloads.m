@@ -34,9 +34,9 @@
     [self.segmentedControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [[UIColor whiteColor] colorWithAlphaComponent:0.68], NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightMedium]} forState:UIControlStateNormal];
     [self.segmentedControl addTarget:self action:@selector(segmentChanged:) forControlEvents:UIControlEventValueChanged];
     
-    UIView *headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, 72)];
+    UIView *headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, 118)];
     headerView.backgroundColor = [UIColor colorWithRed:8/255.0 green:8/255.0 blue:10/255.0 alpha:1.0];
-    self.segmentedControl.frame = CGRectMake(16, 16, self.view.frame.size.width - 72, 40);
+    self.segmentedControl.frame = CGRectMake(16, 12, self.view.frame.size.width - 72, 38);
     self.segmentedControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [headerView addSubview:self.segmentedControl];
 
@@ -50,6 +50,28 @@
     self.deleteSelectionButton.layer.cornerRadius = 18;
     [self.deleteSelectionButton addTarget:self action:@selector(didTapDeleteSelectionButton) forControlEvents:UIControlEventTouchUpInside];
     [headerView addSubview:self.deleteSelectionButton];
+
+    self.trackSearchField = [[UITextField alloc] initWithFrame:CGRectMake(16, 62, MAX(0, self.view.frame.size.width - 32), 42)];
+    self.trackSearchField.placeholder = @"Search tracks";
+    self.trackSearchField.textColor = UIColor.whiteColor;
+    self.trackSearchField.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    self.trackSearchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    self.trackSearchField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.trackSearchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.trackSearchField.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+    self.trackSearchField.layer.cornerRadius = 14;
+    self.trackSearchField.layer.borderWidth = 0.5;
+    self.trackSearchField.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+    self.trackSearchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search tracks" attributes:@{NSForegroundColorAttributeName: [[UIColor whiteColor] colorWithAlphaComponent:0.45]}];
+    UIView *searchIconContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 38, 42)];
+    UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
+    searchIcon.frame = CGRectMake(13, 13, 16, 16);
+    searchIcon.tintColor = [[UIColor whiteColor] colorWithAlphaComponent:0.55];
+    [searchIconContainer addSubview:searchIcon];
+    self.trackSearchField.leftView = searchIconContainer;
+    self.trackSearchField.leftViewMode = UITextFieldViewModeAlways;
+    [self.trackSearchField addTarget:self action:@selector(trackSearchChanged:) forControlEvents:UIControlEventEditingChanged];
+    [headerView addSubview:self.trackSearchField];
     self.tableView.tableHeaderView = headerView;
 
     self.miniPlayerView = [[YTMOfflineMiniPlayerView alloc] initWithFrame:CGRectZero];
@@ -100,9 +122,13 @@
         UIView *header = self.tableView.tableHeaderView;
         CGFloat width = self.view.bounds.size.width;
         if (width > 0) {
-            header.frame = CGRectMake(0, 0, width, 72);
-            self.segmentedControl.frame = CGRectMake(16, 16, width - 72, 40);
-            self.deleteSelectionButton.frame = CGRectMake(MAX(0, width - 48), 18, 36, 36);
+            BOOL showingTracks = self.segmentedControl.selectedSegmentIndex == 0;
+            CGFloat headerHeight = showingTracks ? 118 : 72;
+            header.frame = CGRectMake(0, 0, width, headerHeight);
+            self.segmentedControl.frame = CGRectMake(16, 12, width - 72, 38);
+            self.deleteSelectionButton.frame = CGRectMake(MAX(0, width - 48), 13, 36, 36);
+            self.trackSearchField.frame = CGRectMake(16, 62, width - 32, 42);
+            self.trackSearchField.hidden = !showingTracks;
             self.tableView.tableHeaderView = header;
         }
     }
@@ -110,11 +136,21 @@
 
 - (void)segmentChanged:(UISegmentedControl *)sender {
     self.selectedPlaylistFilter = nil;
+    self.trackSearchField.text = @"";
+    [self.trackSearchField resignFirstResponder];
     [self.selectedAudioFiles removeAllObjects];
     self.isSelectingAudioFiles = NO;
     [self updateDeleteSelectionButton];
     [self refreshAudioFiles];
     [self.tableView reloadData];
+    [self.view setNeedsLayout];
+}
+
+- (void)trackSearchChanged:(UITextField *)sender {
+    [self.selectedAudioFiles removeAllObjects];
+    [self refreshAudioFiles];
+    [self.tableView reloadData];
+    [self updateDeleteSelectionButton];
 }
 
 - (void)updateDeleteSelectionButton {
@@ -204,6 +240,14 @@
             ]];
         }
         self.imageView.hidden = NO;
+        NSString *searchText = [self.trackSearchField.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (searchText.length > 0) {
+            self.label.text = @"No tracks match your search.\nTry another title or artist.";
+        } else if (self.selectedPlaylistFilter.length > 0) {
+            self.label.text = @"This playlist has no downloaded tracks yet.";
+        } else {
+            self.label.text = @"Your offline library is ready.\nSongs you download will appear here.";
+        }
         self.label.hidden = NO;
     } else {
         self.imageView.hidden = YES;
@@ -244,6 +288,7 @@
 
     NSArray *filtered = [allFiles filteredArrayUsingPredicate:predicate];
 
+    NSArray *candidateFiles = filtered;
     if (self.selectedPlaylistFilter) {
         NSArray *playlistTracks = [YTMDownloadMetadata tracksForPlaylist:self.selectedPlaylistFilter];
         NSMutableArray *matched = [NSMutableArray array];
@@ -257,10 +302,30 @@
                 }
             }
         }
-        self.audioFiles = matched;
+        candidateFiles = matched;
     } else {
-        self.audioFiles = [NSMutableArray arrayWithArray:filtered];
+        candidateFiles = [filtered sortedArrayUsingComparator:^NSComparisonResult(NSString *leftFile, NSString *rightFile) {
+            NSString *leftName = [leftFile stringByDeletingPathExtension];
+            NSString *rightName = [rightFile stringByDeletingPathExtension];
+            NSArray *leftParts = [leftName componentsSeparatedByString:@" - "];
+            NSArray *rightParts = [rightName componentsSeparatedByString:@" - "];
+            NSString *leftArtist = leftParts.count > 1 ? leftParts.firstObject : @"";
+            NSString *rightArtist = rightParts.count > 1 ? rightParts.firstObject : @"";
+            NSComparisonResult artistOrder = [leftArtist localizedCaseInsensitiveCompare:rightArtist];
+            if (artistOrder != NSOrderedSame) return artistOrder;
+            NSString *leftTitle = leftParts.count > 1 ? [[leftParts subarrayWithRange:NSMakeRange(1, leftParts.count - 1)] componentsJoinedByString:@" - "] : leftName;
+            NSString *rightTitle = rightParts.count > 1 ? [[rightParts subarrayWithRange:NSMakeRange(1, rightParts.count - 1)] componentsJoinedByString:@" - "] : rightName;
+            return [leftTitle localizedCaseInsensitiveCompare:rightTitle];
+        }];
     }
+    NSString *searchText = [self.trackSearchField.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (searchText.length > 0) {
+        NSPredicate *searchPredicate = [NSPredicate predicateWithBlock:^BOOL(NSString *fileName, NSDictionary *bindings) {
+            return [fileName rangeOfString:searchText options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound;
+        }];
+        candidateFiles = [candidateFiles filteredArrayUsingPredicate:searchPredicate];
+    }
+    self.audioFiles = [NSMutableArray arrayWithArray:candidateFiles];
 
     [self maybeShowEmptyState];
 }
@@ -268,11 +333,11 @@
 #pragma mark - Table view stuff
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    if (self.segmentedControl.selectedSegmentIndex == 0) {
+    if (self.segmentedControl.selectedSegmentIndex == 0 && section == 0) {
         if (self.selectedPlaylistFilter) {
             return [NSString stringWithFormat:@"Playlist: %@", self.selectedPlaylistFilter];
         }
-        return @"\n";
+        return [NSString stringWithFormat:@"%lu TRACKS", (unsigned long)self.audioFiles.count];
     }
     return nil;
 }
