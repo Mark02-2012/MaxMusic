@@ -1,4 +1,5 @@
 #import "YTMUltimateSettingsController.h"
+#import "MaxMusicCardCell.h"
 
 @implementation YTMUltimateSettingsController
 
@@ -23,13 +24,14 @@
         NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]
     };
 
-    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
     self.view.backgroundColor = [UIColor colorWithRed:8/255.0 green:8/255.0 blue:10/255.0 alpha:1.0];
     self.tableView.backgroundColor = self.view.backgroundColor;
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.sectionHeaderTopPadding = 14.0;
     self.tableView.tintColor = [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
     [self.view addSubview:self.tableView];
 
@@ -121,8 +123,10 @@
 }
 
 - (void)styleCell:(UITableViewCell *)cell accentColor:(UIColor *)accentColor assetImage:(BOOL)assetImage {
-    cell.backgroundColor = [UIColor clearColor];
-    cell.contentView.backgroundColor = [UIColor clearColor];
+    cell.backgroundColor = UIColor.clearColor;
+    cell.contentView.backgroundColor = UIColor.clearColor;
+    cell.layoutMargins = UIEdgeInsetsMake(0, 20, 0, 20);
+    cell.preservesSuperviewLayoutMargins = NO;
     cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     if (cell.textLabel.textColor == nil || [cell.textLabel.textColor isEqual:[UIColor labelColor]]) {
         cell.textLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
@@ -130,29 +134,35 @@
     cell.detailTextLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
     cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.58];
     cell.tintColor = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
-    UIView *card = [cell.contentView viewWithTag:6701];
-    if (!card) {
-        card = [UIView new];
-        card.tag = 6701;
-        card.translatesAutoresizingMaskIntoConstraints = NO;
-        [cell.contentView insertSubview:card atIndex:0];
-        [NSLayoutConstraint activateConstraints:@[
-            [card.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor],
-            [card.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor],
-            [card.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:5],
-            [card.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-5]
-        ]];
-    }
+
+    UIView *background = [UIView new];
+    background.backgroundColor = UIColor.clearColor;
+    UIView *card = [UIView new];
+    card.tag = 6701;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
     card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-    card.layer.cornerRadius = 14;
+    card.layer.cornerRadius = 14.0;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
     card.layer.borderWidth = 0.5;
     card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
+    [background addSubview:card];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.leadingAnchor constraintEqualToAnchor:background.leadingAnchor],
+        [card.trailingAnchor constraintEqualToAnchor:background.trailingAnchor],
+        [card.topAnchor constraintEqualToAnchor:background.topAnchor constant:5],
+        [card.bottomAnchor constraintEqualToAnchor:background.bottomAnchor constant:-5]
+    ]];
+    cell.backgroundView = background;
+
     UIView *selected = [UIView new];
     selected.backgroundColor = UIColor.clearColor;
     UIView *selectedCard = [UIView new];
     selectedCard.translatesAutoresizingMaskIntoConstraints = NO;
     selectedCard.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
-    selectedCard.layer.cornerRadius = 14;
+    selectedCard.layer.cornerRadius = 14.0;
+    selectedCard.layer.cornerCurve = kCACornerCurveContinuous;
+    selectedCard.layer.borderWidth = 0.5;
+    selectedCard.layer.borderColor = [UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28].CGColor;
     [selected addSubview:selectedCard];
     [NSLayoutConstraint activateConstraints:@[
         [selectedCard.leadingAnchor constraintEqualToAnchor:selected.leadingAnchor],
@@ -161,6 +171,7 @@
         [selectedCard.bottomAnchor constraintEqualToAnchor:selected.bottomAnchor constant:-5]
     ]];
     cell.selectedBackgroundView = selected;
+
     if (!assetImage) {
         UIColor *iconAccent = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
         cell.imageView.tintColor = iconAccent;
@@ -169,7 +180,6 @@
         cell.imageView.clipsToBounds = YES;
     }
 }
-
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section{
     switch (section) {
         case 0:
@@ -188,7 +198,7 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell"];
     if (cell == nil) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
     }
 
     else {
@@ -200,7 +210,7 @@
     NSMutableDictionary *YTMUltimateDict = [NSMutableDictionary dictionaryWithDictionary:[[NSUserDefaults standardUserDefaults] dictionaryForKey:@"YTMUltimate"]];
 
     if (indexPath.section == 0) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"masterSection"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"masterSection"];
 
         cell.textLabel.text = LOC(@"ENABLED");
         cell.textLabel.adjustsFontSizeToFitWidth = YES;
@@ -219,7 +229,7 @@
     }
 
     if (indexPath.section == 1) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"settingsSection"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"settingsSection"];
 
         NSArray *settingsData = @[
             @{@"title": LOC(@"PREMIUM_SETTINGS"), @"image": @"flame"},
@@ -241,7 +251,7 @@
     }
 
     if (indexPath.section == 2) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cacheSection"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cacheSection"];
 
         cell.textLabel.text = LOC(@"CLEAR_CACHE");
 
@@ -261,7 +271,7 @@
     }
 
     if (indexPath.section == 3) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"linkSection"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"linkSection"];
 
         NSArray *settingsData = @[
             @{@"text": @"GitHub · Mark02-2012", @"detail": @"Profilo GitHub", @"image": @"person.crop.circle.fill"},
@@ -393,4 +403,3 @@
 }
 
 @end
-
