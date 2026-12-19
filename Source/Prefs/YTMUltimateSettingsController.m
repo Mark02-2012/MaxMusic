@@ -71,6 +71,11 @@
 }
 
 #pragma mark - Table view stuff
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self.tableView reloadData];
+}
+
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     switch (indexPath.section) {
         case 0: return 74;
@@ -140,42 +145,16 @@
     cell.detailTextLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.58];
     cell.tintColor = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
 
-    UIView *background = [UIView new];
-    background.backgroundColor = UIColor.clearColor;
-    UIView *card = [UIView new];
-    card.tag = 6701;
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-    card.layer.cornerRadius = 14.0;
-    card.layer.cornerCurve = kCACornerCurveContinuous;
-    card.layer.borderWidth = 0.5;
-    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
-    [background addSubview:card];
-    [NSLayoutConstraint activateConstraints:@[
-        [card.leadingAnchor constraintEqualToAnchor:background.leadingAnchor],
-        [card.trailingAnchor constraintEqualToAnchor:background.trailingAnchor],
-        [card.topAnchor constraintEqualToAnchor:background.topAnchor constant:5],
-        [card.bottomAnchor constraintEqualToAnchor:background.bottomAnchor constant:-5]
-    ]];
-    cell.backgroundView = background;
-
-    UIView *selected = [UIView new];
-    selected.backgroundColor = UIColor.clearColor;
-    UIView *selectedCard = [UIView new];
-    selectedCard.translatesAutoresizingMaskIntoConstraints = NO;
-    selectedCard.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14];
-    selectedCard.layer.cornerRadius = 14.0;
-    selectedCard.layer.cornerCurve = kCACornerCurveContinuous;
-    selectedCard.layer.borderWidth = 0.5;
-    selectedCard.layer.borderColor = [UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28].CGColor;
-    [selected addSubview:selectedCard];
-    [NSLayoutConstraint activateConstraints:@[
-        [selectedCard.leadingAnchor constraintEqualToAnchor:selected.leadingAnchor],
-        [selectedCard.trailingAnchor constraintEqualToAnchor:selected.trailingAnchor],
-        [selectedCard.topAnchor constraintEqualToAnchor:selected.topAnchor constant:5],
-        [selectedCard.bottomAnchor constraintEqualToAnchor:selected.bottomAnchor constant:-5]
-    ]];
-    cell.selectedBackgroundView = selected;
+    cell.backgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(5, 0, 5, 0)
+                                                             cornerRadius:14.0
+                                                            fallbackColor:[UIColor colorWithWhite:1.0 alpha:0.055]
+                                                           glassTintColor:nil
+                                                              borderColor:[UIColor colorWithWhite:1.0 alpha:0.075]];
+    cell.selectedBackgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(5, 0, 5, 0)
+                                                                    cornerRadius:14.0
+                                                                   fallbackColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14]
+                                                                  glassTintColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.18]
+                                                                     borderColor:[UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28]];
 
     if (!assetImage) {
         UIColor *iconAccent = accentColor ?: [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
