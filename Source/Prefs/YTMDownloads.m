@@ -1,11 +1,17 @@
 #import "YTMDownloads.h"
 #import "MaxMusicCardCell.h"
+#import "../Utils/MaxMusicGlassEffect.h"
 #import "../Player/YTMOfflinePlayerManager.h"
 #import "../Player/YTMOfflinePlayerViewController.h"
 #import "../Utils/YTMDownloadMetadata.h"
 
 @interface UIViewController (YTMNativePlayer)
 + (void)ytm_playVideoWithID:(NSString *)videoId fromSender:(id)sender;
+@end
+
+@interface YTMDownloads ()
+@property (nonatomic, strong) UIView *segmentedGlassContainer;
+@property (nonatomic, strong) NSMutableArray<UIVisualEffectView *> *segmentedGlassViews;
 @end
 
 @implementation YTMDownloads
@@ -40,6 +46,7 @@
     self.segmentedControl.frame = CGRectMake(16, 12, self.view.frame.size.width - 72, 38);
     self.segmentedControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [headerView addSubview:self.segmentedControl];
+    [self refreshSegmentedGlassAppearance];
 
     // Put the trash button in the table's visible header, beside the filter.
     self.deleteSelectionButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -51,6 +58,7 @@
     self.deleteSelectionButton.layer.cornerRadius = 18;
     [self.deleteSelectionButton addTarget:self action:@selector(didTapDeleteSelectionButton) forControlEvents:UIControlEventTouchUpInside];
     [headerView addSubview:self.deleteSelectionButton];
+    MaxMusicApplyNativeGlassToView(self.deleteSelectionButton, 18.0, [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16], YES);
 
     self.trackSearchField = [[UITextField alloc] initWithFrame:CGRectMake(16, 62, MAX(0, self.view.frame.size.width - 32), 42)];
     self.trackSearchField.placeholder = @"Search tracks";
@@ -73,6 +81,7 @@
     self.trackSearchField.leftViewMode = UITextFieldViewModeAlways;
     [self.trackSearchField addTarget:self action:@selector(trackSearchChanged:) forControlEvents:UIControlEventEditingChanged];
     [headerView addSubview:self.trackSearchField];
+    MaxMusicApplyNativeGlassToView(self.trackSearchField, 14.0, nil, YES);
     self.tableView.tableHeaderView = headerView;
 
     self.miniPlayerView = [[YTMOfflineMiniPlayerView alloc] initWithFrame:CGRectZero];
@@ -105,6 +114,7 @@
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reloadData) name:@"ReloadDataNotification" object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(onTrackChanged) name:YTMOfflinePlayerTrackDidChangeNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshLiquidGlassViews) name:@"MaxMusicLiquidGlassChanged" object:nil];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -115,6 +125,95 @@
     if (self.miniPlayerView) {
         [self.miniPlayerView updateState];
     }
+}
+
+- (UIImage *)transparentSegmentImage {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(1, 1), NO, 0.0);
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
+- (void)refreshSegmentedGlassAppearance {
+    if (!self.segmentedControl) return;
+    if (!MaxMusicLiquidGlassIsEnabled()) {
+        [self.segmentedGlassContainer removeFromSuperview];
+        self.segmentedGlassContainer = nil;
+        self.segmentedGlassViews = nil;
+        self.segmentedControl.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+        self.segmentedControl.selectedSegmentTintColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.96];
+        for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateSelected), @(UIControlStateHighlighted), @(UIControlStateDisabled)]) {
+            [self.segmentedControl setBackgroundImage:nil forState:state.unsignedIntegerValue barMetrics:UIBarMetricsDefault];
+        }
+        [self.segmentedControl setDividerImage:nil forLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+        [self.segmentedControl setDividerImage:nil forLeftSegmentState:UIControlStateSelected rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+        [self.segmentedControl setDividerImage:nil forLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateSelected barMetrics:UIBarMetricsDefault];
+        return;
+    }
+
+    if (!self.segmentedGlassContainer) {
+        UIImage *transparent = [self transparentSegmentImage];
+        for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateSelected), @(UIControlStateHighlighted), @(UIControlStateDisabled)]) {
+            [self.segmentedControl setBackgroundImage:transparent forState:state.unsignedIntegerValue barMetrics:UIBarMetricsDefault];
+        }
+        [self.segmentedControl setDividerImage:transparent forLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+        [self.segmentedControl setDividerImage:transparent forLeftSegmentState:UIControlStateSelected rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+        [self.segmentedControl setDividerImage:transparent forLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateSelected barMetrics:UIBarMetricsDefault];
+        self.segmentedControl.backgroundColor = UIColor.clearColor;
+        self.segmentedControl.selectedSegmentTintColor = UIColor.clearColor;
+        self.segmentedGlassContainer = [UIView new];
+        self.segmentedGlassContainer.userInteractionEnabled = NO;
+        self.segmentedGlassViews = [NSMutableArray array];
+        for (NSInteger index = 0; index < 2; index++) {
+            UIColor *tint = index == self.segmentedControl.selectedSegmentIndex ? [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.18] : nil;
+            UIVisualEffect *effect = MaxMusicCreateNativeGlassEffect(MaxMusicGlassStyleRegular, tint, YES);
+            UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
+            glass.userInteractionEnabled = NO;
+            glass.clipsToBounds = YES;
+            glass.layer.cornerRadius = 11.0;
+            glass.layer.cornerCurve = kCACornerCurveContinuous;
+            glass.layer.borderWidth = 0.5;
+            glass.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.17].CGColor;
+            [self.segmentedGlassContainer addSubview:glass];
+            [self.segmentedGlassViews addObject:glass];
+        }
+        if (self.segmentedControl.superview) [self.segmentedControl.superview insertSubview:self.segmentedGlassContainer belowSubview:self.segmentedControl];
+    }
+    [self layoutSegmentedGlass];
+    [self updateSegmentedGlassSelection];
+}
+
+- (void)layoutSegmentedGlass {
+    if (!self.segmentedGlassContainer || !self.segmentedControl.superview) return;
+    self.segmentedGlassContainer.frame = self.segmentedControl.frame;
+    CGFloat gap = 8.0;
+    CGFloat width = MAX(0.0, (CGRectGetWidth(self.segmentedControl.bounds) - gap) * 0.5);
+    CGFloat height = CGRectGetHeight(self.segmentedControl.bounds);
+    for (NSInteger index = 0; index < self.segmentedGlassViews.count; index++) {
+        self.segmentedGlassViews[index].frame = CGRectMake(index * (width + gap), 0, width, height);
+    }
+}
+
+- (void)updateSegmentedGlassSelection {
+    if (!self.segmentedGlassViews || !MaxMusicLiquidGlassIsEnabled()) return;
+    NSInteger selectedIndex = self.segmentedControl.selectedSegmentIndex;
+    [UIView animateWithDuration:0.34 delay:0 usingSpringWithDamping:0.72 initialSpringVelocity:0.45
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        for (NSInteger index = 0; index < self.segmentedGlassViews.count; index++) {
+            UIVisualEffectView *glass = self.segmentedGlassViews[index];
+            UIColor *tint = index == selectedIndex ? [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.19] : nil;
+            glass.effect = MaxMusicCreateNativeGlassEffect(MaxMusicGlassStyleRegular, tint, YES);
+            glass.transform = index == selectedIndex ? CGAffineTransformMakeScale(1.015, 1.04) : CGAffineTransformIdentity;
+        }
+    } completion:nil];
+}
+
+- (void)refreshLiquidGlassViews {
+    [self refreshSegmentedGlassAppearance];
+    MaxMusicApplyNativeGlassToView(self.trackSearchField, 14.0, nil, YES);
+    MaxMusicApplyNativeGlassToView(self.deleteSelectionButton, 18.0, [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16], YES);
+    [self.tableView reloadData];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -130,12 +229,14 @@
             self.deleteSelectionButton.frame = CGRectMake(MAX(0, width - 48), 13, 36, 36);
             self.trackSearchField.frame = CGRectMake(16, 62, width - 32, 42);
             self.trackSearchField.hidden = !showingTracks;
+            [self layoutSegmentedGlass];
             self.tableView.tableHeaderView = header;
         }
     }
 }
 
 - (void)segmentChanged:(UISegmentedControl *)sender {
+    [self updateSegmentedGlassSelection];
     self.selectedPlaylistFilter = nil;
     self.trackSearchField.text = @"";
     [self.trackSearchField resignFirstResponder];
@@ -393,42 +494,16 @@
     cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
     cell.imageView.clipsToBounds = YES;
     cell.imageView.layer.cornerRadius = 10;
-    UIView *backgroundContainer = [UIView new];
-    backgroundContainer.backgroundColor = UIColor.clearColor;
-    UIView *cardBackground = [UIView new];
-    cardBackground.tag = 774321;
-    cardBackground.translatesAutoresizingMaskIntoConstraints = NO;
-    cardBackground.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-    cardBackground.layer.cornerRadius = 15.0;
-    cardBackground.layer.cornerCurve = kCACornerCurveContinuous;
-    cardBackground.layer.borderWidth = 0.5;
-    cardBackground.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
-    [backgroundContainer addSubview:cardBackground];
-    [NSLayoutConstraint activateConstraints:@[
-        [cardBackground.leadingAnchor constraintEqualToAnchor:backgroundContainer.leadingAnchor],
-        [cardBackground.trailingAnchor constraintEqualToAnchor:backgroundContainer.trailingAnchor],
-        [cardBackground.topAnchor constraintEqualToAnchor:backgroundContainer.topAnchor constant:6],
-        [cardBackground.bottomAnchor constraintEqualToAnchor:backgroundContainer.bottomAnchor constant:-6]
-    ]];
-    cell.backgroundView = backgroundContainer;
-
-    UIView *selectedBackground = [UIView new];
-    selectedBackground.backgroundColor = UIColor.clearColor;
-    UIView *selectedCard = [UIView new];
-    selectedCard.translatesAutoresizingMaskIntoConstraints = NO;
-    selectedCard.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16];
-    selectedCard.layer.cornerRadius = 15.0;
-    selectedCard.layer.cornerCurve = kCACornerCurveContinuous;
-    selectedCard.layer.borderWidth = 0.5;
-    selectedCard.layer.borderColor = [UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28].CGColor;
-    [selectedBackground addSubview:selectedCard];
-    [NSLayoutConstraint activateConstraints:@[
-        [selectedCard.leadingAnchor constraintEqualToAnchor:selectedBackground.leadingAnchor],
-        [selectedCard.trailingAnchor constraintEqualToAnchor:selectedBackground.trailingAnchor],
-        [selectedCard.topAnchor constraintEqualToAnchor:selectedBackground.topAnchor constant:6],
-        [selectedCard.bottomAnchor constraintEqualToAnchor:selectedBackground.bottomAnchor constant:-6]
-    ]];
-    cell.selectedBackgroundView = selectedBackground;
+    cell.backgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(6, 0, 6, 0)
+                                                             cornerRadius:15.0
+                                                            fallbackColor:[UIColor colorWithWhite:1.0 alpha:0.055]
+                                                           glassTintColor:nil
+                                                              borderColor:[UIColor colorWithWhite:1.0 alpha:0.075]];
+    cell.selectedBackgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(6, 0, 6, 0)
+                                                                    cornerRadius:15.0
+                                                                   fallbackColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16]
+                                                                  glassTintColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.19]
+                                                                     borderColor:[UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28]];
 
     if (self.segmentedControl.selectedSegmentIndex == 0) {
         // Tracks view
