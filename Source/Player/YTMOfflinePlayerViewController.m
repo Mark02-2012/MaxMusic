@@ -1,11 +1,14 @@
 #import "YTMOfflinePlayerViewController.h"
 #import "YTMOfflinePlayerManager.h"
 #import "../Headers/Localization.h"
+#import "../Prefs/MaxMusicCardCell.h"
+#import "../Utils/MaxMusicGlassEffect.h"
 #import <QuartzCore/QuartzCore.h>
 
 @interface YTMOfflinePlayerViewController () <UITableViewDelegate, UITableViewDataSource>
 @property (nonatomic, strong) UIButton *dismissButton;
 @property (nonatomic, strong) UILabel *headerTitleLabel;
+@property (nonatomic, strong) UIView *headerBadgeView;
 @property (nonatomic, strong) UIImageView *artworkImageView;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *artistLabel;
@@ -75,10 +78,15 @@
     self.headerTitleLabel.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
     self.headerTitleLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.86];
     self.headerTitleLabel.textAlignment = NSTextAlignmentCenter;
-    self.headerTitleLabel.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.22];
-    self.headerTitleLabel.layer.cornerRadius = 9;
-    self.headerTitleLabel.clipsToBounds = YES;
-    [self.view addSubview:self.headerTitleLabel];
+    self.headerTitleLabel.backgroundColor = UIColor.clearColor;
+    self.headerBadgeView = [UIView new];
+    self.headerBadgeView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.headerBadgeView.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.12];
+    self.headerBadgeView.layer.cornerRadius = 9.0;
+    self.headerBadgeView.clipsToBounds = YES;
+    [self.headerBadgeView addSubview:self.headerTitleLabel];
+    [self.view addSubview:self.headerBadgeView];
+    MaxMusicApplyNativeGlassToView(self.headerBadgeView, 9.0, [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16], YES);
     
     // Artwork Image View
     self.artworkImageView = [[UIImageView alloc] init];
@@ -222,8 +230,12 @@
         [self.dismissButton.widthAnchor constraintEqualToConstant:32],
         [self.dismissButton.heightAnchor constraintEqualToConstant:32],
         
-        [self.headerTitleLabel.centerYAnchor constraintEqualToAnchor:self.dismissButton.centerYAnchor],
-        [self.headerTitleLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [self.headerBadgeView.centerYAnchor constraintEqualToAnchor:self.dismissButton.centerYAnchor],
+        [self.headerBadgeView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [self.headerTitleLabel.leadingAnchor constraintEqualToAnchor:self.headerBadgeView.leadingAnchor constant:9],
+        [self.headerTitleLabel.trailingAnchor constraintEqualToAnchor:self.headerBadgeView.trailingAnchor constant:-9],
+        [self.headerTitleLabel.topAnchor constraintEqualToAnchor:self.headerBadgeView.topAnchor constant:5],
+        [self.headerTitleLabel.bottomAnchor constraintEqualToAnchor:self.headerBadgeView.bottomAnchor constant:-5],
         
         // Artwork Container
         [artworkContainer.topAnchor constraintEqualToAnchor:self.dismissButton.bottomAnchor constant:16],
@@ -290,12 +302,26 @@
         [self.queueTableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.queueTableView.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-8]
     ]];
+
+    [self applyGlassToPlayerControls];
 }
 
 - (void)setupNotifications {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateUI) name:YTMOfflinePlayerStateDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateUI) name:YTMOfflinePlayerTrackDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTime) name:YTMOfflinePlayerTimeDidChangeNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyGlassToPlayerControls) name:@"MaxMusicLiquidGlassChanged" object:nil];
+}
+
+- (void)applyGlassToPlayerControls {
+    UIColor *accentTint = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.22];
+    MaxMusicApplyNativeGlassToView(self.headerBadgeView, 9.0, [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16], YES);
+    MaxMusicApplyNativeGlassToView(self.dismissButton, 16.0, nil, YES);
+    MaxMusicApplyNativeGlassToView(self.shuffleButton, 14.0, nil, YES);
+    MaxMusicApplyNativeGlassToView(self.prevButton, 18.0, nil, YES);
+    MaxMusicApplyNativeGlassToView(self.playPauseButton, 28.0, accentTint, YES);
+    MaxMusicApplyNativeGlassToView(self.nextButton, 18.0, nil, YES);
+    MaxMusicApplyNativeGlassToView(self.repeatButton, 14.0, nil, YES);
 }
 
 - (void)updateUI {
@@ -363,14 +389,14 @@
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return 62;
+    return 84;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     static NSString *CellIdentifier = @"YTMQueueCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:CellIdentifier];
     if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:CellIdentifier];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:CellIdentifier];
         cell.backgroundColor = [UIColor clearColor];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         cell.textLabel.textColor = [UIColor whiteColor];
@@ -380,12 +406,16 @@
         cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
         cell.imageView.clipsToBounds = YES;
         cell.imageView.layer.cornerRadius = 9;
-        UIView *card = [UIView new];
-        card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-        card.layer.cornerRadius = 13;
-        card.layer.borderWidth = 0.5;
-        card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.07].CGColor;
-        cell.backgroundView = card;
+        cell.backgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(6, 14, 6, 14)
+                                                                 cornerRadius:13.0
+                                                                fallbackColor:[UIColor colorWithWhite:1.0 alpha:0.055]
+                                                               glassTintColor:nil
+                                                                  borderColor:[UIColor colorWithWhite:1.0 alpha:0.07]];
+        cell.selectedBackgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(6, 14, 6, 14)
+                                                                         cornerRadius:13.0
+                                                                        fallbackColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14]
+                                                                       glassTintColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.18]
+                                                                          borderColor:[UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28]];
         cell.layoutMargins = UIEdgeInsetsMake(5, 14, 5, 14);
     }
     
