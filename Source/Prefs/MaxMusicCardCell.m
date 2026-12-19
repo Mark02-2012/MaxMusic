@@ -11,7 +11,7 @@
 
     UIImageView *artworkView = self.imageView;
     UIImage *image = artworkView.image;
-    if (image.size.width >= 64.0 && image.size.height >= 64.0) {
+    if (image && image.size.width >= 64.0 && image.size.height >= 64.0) {
         CGFloat contentHeight = CGRectGetHeight(self.contentView.bounds);
         CGFloat side = MAX(0.0, contentHeight - 12.0);
         CGRect frame = artworkView.frame;
