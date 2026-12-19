@@ -1,7 +1,6 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import "Headers/YTPivotBarView.h"
-#import "Headers/YTPivotBarItemView.h"
 #import "Headers/YTMPlayerControlsView.h"
 #import "Player/YTMOfflineMiniPlayerView.h"
 
@@ -9,7 +8,7 @@ static const void *MaxMusicGlassViewKey = &MaxMusicGlassViewKey;
 
 static BOOL MaxMusicNativeGlassAvailable(void) {
     Class glassClass = NSClassFromString(@"UIGlassEffect");
-    return glassClass && [glassClass instancesRespondToSelector:NSSelectorFromString(@"initWithStyle:")];
+    return glassClass && [glassClass respondsToSelector:NSSelectorFromString(@"effectWithStyle:")];
 }
 
 static BOOL MaxMusicLiquidGlassEnabled(void) {
@@ -21,12 +20,13 @@ static BOOL MaxMusicLiquidGlassEnabled(void) {
 
 static UIVisualEffect *MaxMusicCreateNativeGlassEffect(void) {
     Class glassClass = NSClassFromString(@"UIGlassEffect");
-    SEL initializer = NSSelectorFromString(@"initWithStyle:");
-    if (!glassClass || ![glassClass instancesRespondToSelector:initializer]) return nil;
+    SEL factory = NSSelectorFromString(@"effectWithStyle:");
+    if (!glassClass || ![glassClass respondsToSelector:factory]) return nil;
 
-    // UIGlassEffect.Style.regular is the native UIKit Liquid Glass material.
-    typedef id (*MaxMusicGlassInitializer)(id, SEL, NSInteger);
-    UIVisualEffect *effect = ((MaxMusicGlassInitializer)objc_msgSend)([glassClass alloc], initializer, 0);
+    // Apple exposes init(style:) to Objective-C as the class factory effectWithStyle:.
+    // UIGlassEffectStyleRegular is the native UIKit Liquid Glass material (raw value 0).
+    typedef id (*MaxMusicGlassFactory)(id, SEL, NSInteger);
+    UIVisualEffect *effect = ((MaxMusicGlassFactory)objc_msgSend)(glassClass, factory, 0);
     if (!effect) return nil;
 
     SEL interactiveSetter = NSSelectorFromString(@"setInteractive:");
@@ -94,7 +94,6 @@ static void MaxMusicApplyLiquidGlass(UIView *surface) {
 static void MaxMusicRefreshGlassTree(UIView *view) {
     NSString *className = NSStringFromClass(view.class);
     if ([className isEqualToString:@"YTPivotBarView"] ||
-        [className isEqualToString:@"YTPivotBarItemView"] ||
         [className isEqualToString:@"YTMPlayerControlsView"] ||
         [className isEqualToString:@"YTMOfflineMiniPlayerView"]) {
         MaxMusicApplyLiquidGlass(view);
@@ -105,13 +104,6 @@ static void MaxMusicRefreshGlassTree(UIView *view) {
 }
 
 %hook YTPivotBarView
-- (void)layoutSubviews {
-    %orig;
-    MaxMusicApplyLiquidGlass(self);
-}
-%end
-
-%hook YTPivotBarItemView
 - (void)layoutSubviews {
     %orig;
     MaxMusicApplyLiquidGlass(self);
