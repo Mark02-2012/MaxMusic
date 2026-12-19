@@ -1,5 +1,6 @@
 #import "YTMUltimateSettingsController.h"
 #import "MaxMusicCardCell.h"
+#import <objc/message.h>
 
 @implementation YTMUltimateSettingsController
 
@@ -31,7 +32,11 @@
     self.view.backgroundColor = [UIColor colorWithRed:8/255.0 green:8/255.0 blue:10/255.0 alpha:1.0];
     self.tableView.backgroundColor = self.view.backgroundColor;
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.sectionHeaderTopPadding = 14.0;
+    SEL sectionHeaderPaddingSetter = NSSelectorFromString(@"setSectionHeaderTopPadding:");
+    if ([self.tableView respondsToSelector:sectionHeaderPaddingSetter]) {
+        typedef void (*MaxMusicSectionHeaderPaddingSetter)(id, SEL, CGFloat);
+        ((MaxMusicSectionHeaderPaddingSetter)objc_msgSend)(self.tableView, sectionHeaderPaddingSetter, 14.0);
+    }
     self.tableView.tintColor = [UIColor colorWithRed:1.0 green:0.22 blue:0.31 alpha:1.0];
     [self.view addSubview:self.tableView];
 
