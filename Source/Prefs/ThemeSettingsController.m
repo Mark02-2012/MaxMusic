@@ -1,4 +1,5 @@
 #import "ThemeSettingsController.h"
+#import "MaxMusicCardCell.h"
 
 @implementation ThemeSettingsController
 
@@ -37,13 +38,13 @@
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell"];
 
     if (cell == nil) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
     }
 
     NSMutableDictionary *YTMUltimateDict = [NSMutableDictionary dictionaryWithDictionary:[[NSUserDefaults standardUserDefaults] dictionaryForKey:@"YTMUltimate"]];
 
     if (indexPath.section == 0) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell1"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell1"];
         
         NSArray *settingsData = @[
             @{@"title": LOC(@"OLED_DARK_THEME"), @"desc": LOC(@"OLED_DARK_THEME_DESC"), @"key": @"oledTheme"},
@@ -77,6 +78,18 @@
             switchControl.on = storedValue;
         }
         cell.accessoryView = switchControl;
+        cell.backgroundColor = UIColor.clearColor;
+        cell.contentView.backgroundColor = UIColor.clearColor;
+        cell.backgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(5, 0, 5, 0)
+                                                                 cornerRadius:14.0
+                                                                fallbackColor:[UIColor colorWithWhite:1.0 alpha:0.055]
+                                                               glassTintColor:nil
+                                                                  borderColor:[UIColor colorWithWhite:1.0 alpha:0.075]];
+        cell.selectedBackgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(5, 0, 5, 0)
+                                                                         cornerRadius:14.0
+                                                                        fallbackColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14]
+                                                                       glassTintColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.18]
+                                                                          borderColor:[UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28]];
     }
 
     return cell;
@@ -102,6 +115,7 @@
     [defaults setObject:YTMUltimateDict forKey:@"YTMUltimate"];
     if ([data[@"key"] isEqualToString:@"liquidGlass"]) {
         [[NSNotificationCenter defaultCenter] postNotificationName:@"MaxMusicLiquidGlassChanged" object:nil];
+        [self.tableView reloadData];
     }
 }
 
