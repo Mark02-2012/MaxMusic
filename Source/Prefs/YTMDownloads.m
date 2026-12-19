@@ -1,4 +1,5 @@
 #import "YTMDownloads.h"
+#import "MaxMusicCardCell.h"
 #import "../Player/YTMOfflinePlayerManager.h"
 #import "../Player/YTMOfflinePlayerViewController.h"
 #import "../Utils/YTMDownloadMetadata.h"
@@ -375,7 +376,7 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"Cell"];
     if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"Cell"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"Cell"];
     }
 
     cell.backgroundColor = [UIColor clearColor];
@@ -392,28 +393,34 @@
     cell.imageView.contentMode = UIViewContentModeScaleAspectFill;
     cell.imageView.clipsToBounds = YES;
     cell.imageView.layer.cornerRadius = 10;
-    UIView *oldCard = [cell.contentView viewWithTag:774321];
-    [oldCard removeFromSuperview];
+    UIView *backgroundContainer = [UIView new];
+    backgroundContainer.backgroundColor = UIColor.clearColor;
     UIView *cardBackground = [UIView new];
     cardBackground.tag = 774321;
     cardBackground.translatesAutoresizingMaskIntoConstraints = NO;
     cardBackground.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-    cardBackground.layer.cornerRadius = 15;
+    cardBackground.layer.cornerRadius = 15.0;
+    cardBackground.layer.cornerCurve = kCACornerCurveContinuous;
     cardBackground.layer.borderWidth = 0.5;
     cardBackground.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.075].CGColor;
-    [cell.contentView insertSubview:cardBackground atIndex:0];
+    [backgroundContainer addSubview:cardBackground];
     [NSLayoutConstraint activateConstraints:@[
-        [cardBackground.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor],
-        [cardBackground.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor],
-        [cardBackground.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:6],
-        [cardBackground.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-6]
+        [cardBackground.leadingAnchor constraintEqualToAnchor:backgroundContainer.leadingAnchor],
+        [cardBackground.trailingAnchor constraintEqualToAnchor:backgroundContainer.trailingAnchor],
+        [cardBackground.topAnchor constraintEqualToAnchor:backgroundContainer.topAnchor constant:6],
+        [cardBackground.bottomAnchor constraintEqualToAnchor:backgroundContainer.bottomAnchor constant:-6]
     ]];
+    cell.backgroundView = backgroundContainer;
+
     UIView *selectedBackground = [UIView new];
     selectedBackground.backgroundColor = UIColor.clearColor;
     UIView *selectedCard = [UIView new];
     selectedCard.translatesAutoresizingMaskIntoConstraints = NO;
     selectedCard.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.16];
-    selectedCard.layer.cornerRadius = 15;
+    selectedCard.layer.cornerRadius = 15.0;
+    selectedCard.layer.cornerCurve = kCACornerCurveContinuous;
+    selectedCard.layer.borderWidth = 0.5;
+    selectedCard.layer.borderColor = [UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28].CGColor;
     [selectedBackground addSubview:selectedCard];
     [NSLayoutConstraint activateConstraints:@[
         [selectedCard.leadingAnchor constraintEqualToAnchor:selectedBackground.leadingAnchor],
