@@ -1047,10 +1047,13 @@ static void MaxMusicRestoreMiniPlayerBackdrops(UIView *node) {
     for (UIView *child in node.subviews) {
         NSDictionary *state = objc_getAssociatedObject(child, MaxMusicMiniBackdropStateKey);
         if (state != nil) {
+            // Drop the state first: the setBackgroundColor: guard forces
+            // clearColor while the state is attached, which would eat the
+            // restored color.
+            objc_setAssociatedObject(child, MaxMusicMiniBackdropStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             id bg = state[@"bg"];
             child.backgroundColor = bg == [NSNull null] ? nil : bg;
             child.hidden = [state[@"hidden"] boolValue];
-            objc_setAssociatedObject(child, MaxMusicMiniBackdropStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         MaxMusicRestoreMiniPlayerBackdrops(child);
     }
@@ -1101,6 +1104,10 @@ static void MaxMusicApplyYTMMiniPlayerGlass(UIView *player) {
             ];
             for (NSLayoutConstraint *pin in pins) pin.priority = 999;
             [NSLayoutConstraint activateConstraints:pins];
+            // Resolve the new glass frame in this run-loop turn: without it
+            // the fresh glass could be committed once with a zero/un-inset
+            // frame, which showed as an intermittent one-frame flash.
+            [player layoutIfNeeded];
         } else if (glass != nil) {
             [player sendSubviewToBack:glass];
         }
@@ -1127,10 +1134,13 @@ static void MaxMusicApplyYTMMiniPlayerGlass(UIView *player) {
 
 // A fresh glass view after the player was expanded or hidden: the old one can stop rendering.
 static void MaxMusicRebuildMiniGlass(UIView *player) {
-    UIView *glass = objc_getAssociatedObject(player, MaxMusicMiniGlassKey);
-    [glass removeFromSuperview];
+    // Insert the replacement before removing the old one so no frame is
+    // drawn without glass (that gap showed as a flash right after the
+    // interactive miniplayer pan settled back at the bottom).
+    UIView *oldGlass = objc_getAssociatedObject(player, MaxMusicMiniGlassKey);
     objc_setAssociatedObject(player, MaxMusicMiniGlassKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     MaxMusicApplyYTMMiniPlayerGlass(player);
+    [oldGlass removeFromSuperview];
 }
 
 static void MaxMusicRebuildMiniGlassInTree(UIView *view, NSUInteger depth) {
@@ -1142,12 +1152,33 @@ static void MaxMusicRebuildMiniGlassInTree(UIView *view, NSUInteger depth) {
     for (UIView *child in view.subviews.copy) MaxMusicRebuildMiniGlassInTree(child, depth + 1);
 }
 
+// Delayed pass: reuse a healthy glass view (just re-apply it) and only rebuild
+// when it actually disappeared or was hidden. Recreating a live
+// UIVisualEffectView flashes for a frame.
+static void MaxMusicRefreshMiniGlassInTree(UIView *view, NSUInteger depth) {
+    if ([NSStringFromClass(view.class) isEqualToString:@"YTMMiniPlayerView"]) {
+        UIVisualEffectView *glass = objc_getAssociatedObject(view, MaxMusicMiniGlassKey);
+        if (glass != nil && glass.superview == view && !glass.hidden) {
+            MaxMusicApplyYTMMiniPlayerGlass(view);
+        } else {
+            MaxMusicRebuildMiniGlass(view);
+        }
+        return;
+    }
+    if (depth > 8) return;
+    for (UIView *child in view.subviews.copy) MaxMusicRefreshMiniGlassInTree(child, depth + 1);
+}
+
 static void MaxMusicScheduleMiniGlassRebuild(UIView *root) {
+    // Rebuild right now: after an interactive pan the effect view can stop
+    // rendering correctly (black) until it is recreated, and waiting for the
+    // delayed pass below left a visible flash before the fresh glass appeared.
+    if (root != nil && MaxMusicLiquidGlassIsEnabled()) MaxMusicRebuildMiniGlassInTree(root, 0);
     __weak UIView *weakRoot = root;
     for (NSNumber *delay in @[@0.1, @0.6]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             UIView *strongRoot = weakRoot;
-            if (strongRoot != nil && MaxMusicLiquidGlassIsEnabled()) MaxMusicRebuildMiniGlassInTree(strongRoot, 0);
+            if (strongRoot != nil && MaxMusicLiquidGlassIsEnabled()) MaxMusicRefreshMiniGlassInTree(strongRoot, 0);
         });
     }
 }
@@ -1242,10 +1273,27 @@ static void MaxMusicRefreshGlassTree(UIView *view) {
 }
 %end
 
+// YES when the view is the native miniplayer or lives inside it (queue
+// carousel, cells, labels...). YTMWatchView -updateColorsDuringLayoutChangeTo:
+// repaints the miniplayer and its queue carousel with the opaque
+// miniPlayerColor while the minimize transition is in flight (YTMMiniPlayerView
+// -setBackgroundColor: forwards the color to queueCarouselView). That painted
+// an opaque piece over the glass -- a seam during the whole morph -- until the
+// transition ended and the next layout pass cleared it again (end flash).
+static BOOL MaxMusicViewInsideMiniPlayerView(UIView *view) {
+    NSUInteger depth = 0;
+    for (UIView *node = view; node != nil && depth < 8; node = node.superview, depth++) {
+        if ([NSStringFromClass(node.class) isEqualToString:@"YTMMiniPlayerView"]) return YES;
+    }
+    return NO;
+}
+
 %hook UIView
 - (void)setBackgroundColor:(UIColor *)color {
     if (MaxMusicLiquidGlassIsEnabled() &&
-        [objc_getAssociatedObject(self, MaxMusicNavigationControlQuietKey) boolValue]) {
+        ([objc_getAssociatedObject(self, MaxMusicNavigationControlQuietKey) boolValue] ||
+         objc_getAssociatedObject(self, MaxMusicMiniBackdropStateKey) != nil ||
+         MaxMusicViewInsideMiniPlayerView(self))) {
         color = UIColor.clearColor;
     }
     %orig(color);
