@@ -1,4 +1,4 @@
-<h1 p align="center">MaxMusic)</h1>
+<h1 p align="center">MaxMusic</h1>
    
 <p align="center">
 <td><img src="Resources/IMG_5914.png" width=500
