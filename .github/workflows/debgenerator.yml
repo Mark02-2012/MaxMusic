@@ -1,34 +1,10 @@
-name: Build and Release deb files (beta)
+name: Build and Release deb file
 
 on:
   workflow_dispatch:
     inputs:
-      enable_ytmultcustom:
-        description: "Generate custom YTMusicUltimate"
-        type: boolean
-        required: true
-        default: false
-
-      enable_rymd:
-        description: "Generate Return-YouTube-Music-Dislikes (MaxMusic)"
-        type: boolean
-        required: true
-        default: false
-
-      enable_ytmabc:
-        description: "Generate YTMABConfig (MaxMusic)"
-        type: boolean
-        required: true
-        default: false
-
-      enable_youmusicpip:
-        description: "Generate YouMusicPiP (MaxMusic)"
-        type: boolean
-        required: true
-        default: false
-
-      enable_volumeboostyt:
-        description: "Generate VolumeBoostYT (MaxMusic)"
+      enable_maxmusic:
+        description: "Generate MaxMusic"
         type: boolean
         required: true
         default: false
@@ -109,62 +85,8 @@ jobs:
             cd "$THEOS/include" && git clone --quiet --depth=1 https://github.com/PoomSmart/YouTubeMusicHeader.git
           fi
 
-      - name: Clone Return-YouTube-Dislikes (dependency)
-        if: ${{ inputs.enable_rymd }}
-        run: |
-          git clone --quiet --depth=1 https://github.com/PoomSmart/Return-YouTube-Dislikes.git
-
-      - name: Clone YouPiP (dependency)
-        if: ${{ inputs.enable_youmusicpip }}
-        run: |
-          git clone --quiet --depth=1 https://github.com/PoomSmart/YouPiP.git
-
-      - name: Clone Return-YouTube-Music-Dislikes
-        if: ${{ inputs.enable_rymd }}
-        run: |
-          git clone --quiet --depth=1 https://github.com/PoomSmart/Return-YouTube-Music-Dislikes.git
-
-      - name: Clone YTMABConfig
-        if: ${{ inputs.enable_ytmabc }}
-        run: |
-          git clone --quiet --depth=1 https://github.com/PoomSmart/YTMABConfig.git
-
-      - name: Clone YouMusicPiP
-        if: ${{ inputs.enable_youmusicpip }}
-        run: |
-          git clone --quiet --depth=1 https://github.com/PoomSmart/YouMusicPiP.git
-
-      - name: Clone VolumeBoostYT
-        if: ${{ inputs.enable_volumeboostyt }}
-        run: |
-          git clone --quiet --depth=1 https://github.com/VasirakCalgux/VolumeBoostYT.git
-
-      - name: Build Return-YouTube-Music-Dislikes
-        if: ${{ inputs.enable_rymd }}
-        run: |
-          cd Return-YouTube-Music-Dislikes
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-
-      - name: Build YTMABConfig
-        if: ${{ inputs.enable_ytmabc }}
-        run: |
-          cd YTMABConfig
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-
-      - name: Build YouMusicPiP
-        if: ${{ inputs.enable_youmusicpip }}
-        run: |
-          cd YouMusicPiP
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-
-      - name: Build VolumeBoostYT
-        if: ${{ inputs.enable_volumeboostyt }}
-        run: |
-          cd VolumeBoostYT
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-
-      - name: Build Custom YTMusicUltimate Tweak
-        if: ${{ inputs.enable_ytmultcustom }}
+      - name: Build MaxMusic Tweak
+        if: ${{ inputs.enable_maxmusic }}
         run: |
           cd main
           make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless SIDELOADING=1
@@ -192,8 +114,8 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: DEBS-${{ github.run_number }}
-          name: Built debs
+          tag_name: DEB-${{ github.run_number }}
+          name: Built deb
           files: output/*.deb
           draft: true
           fail_on_unmatched_files: true
