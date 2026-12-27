@@ -1,4 +1,4 @@
-name: Build and Release YTMusicUltimate and MaxMusic
+name: Build and Release MaxMusic
 on:
   workflow_dispatch:
     inputs: 
@@ -133,14 +133,7 @@ jobs:
 
       - name: Get MaxMusic Version
         run: |
-          MAXMUSIC_DEB=$(find packages -name '*.deb' -type f | head -n 1)
-
-          if [ -z "$MAXMUSIC_DEB" ]; then
-            echo "::error::MaxMusic DEB not found."
-            exit 1
-          fi
-
-          MAXMUSIC_VERSION=$(dpkg-deb -f "$MAXMUSIC_DEB" Version)
+          MAXMUSIC_VERSION=$(dpkg-deb -f maxmusic.deb Version)
 
           echo "MAXMUSIC_VERSION=$MAXMUSIC_VERSION" >> $GITHUB_ENV
           echo "MaxMusic version: $MAXMUSIC_VERSION"
@@ -152,8 +145,8 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: MaxMusic_${{ env.YTM_VERSION }}_${{ env.MAXMUSIC_VERSION }}_(${{ github.run_number }})
-          name: MaxMusic ${{ env.MAXMUSIC_VERSION }} and ${{ env.YTM_VERSION }} 
+          tag_name: MaxMusic_${{ env.MAXMUSIC_VERSION }}_${{ env.YTM_VERSION }}_(${{ github.run_number }})
+          name: MaxMusic ${{ env.MAXMUSIC_VERSION }} and YTMusic ${{ env.YTM_VERSION }}
           files: MaxMusic_${{ env.MAXMUSIC_VERSION }}_${{ env.YTM_VERSION }}.ipa
           draft: true
 
