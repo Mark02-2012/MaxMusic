@@ -130,6 +130,8 @@
             control.selectedSegmentIndex = [YTMUltimateDict[@"sbSkipMode"] integerValue];
             [control addTarget:self action:@selector(controlSbSelect:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = control;
+            [control addTarget:self action:@selector(controlSbSelect:) forControlEvents:UIControlEventValueChanged];
+            cell.accessoryView = control;
 
             return cell;
         }

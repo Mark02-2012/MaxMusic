@@ -1,4 +1,5 @@
 #import "ThemeSettingsController.h"
+#import "MaxMusicCardCell.h"
 
 @implementation ThemeSettingsController
 
@@ -30,25 +31,26 @@
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return 3;
+    return 4;
 }
 
 -(UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell"];
 
     if (cell == nil) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
     }
 
     NSMutableDictionary *YTMUltimateDict = [NSMutableDictionary dictionaryWithDictionary:[[NSUserDefaults standardUserDefaults] dictionaryForKey:@"YTMUltimate"]];
 
     if (indexPath.section == 0) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell1"];
+        cell = [[MaxMusicCardCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell1"];
         
         NSArray *settingsData = @[
             @{@"title": LOC(@"OLED_DARK_THEME"), @"desc": LOC(@"OLED_DARK_THEME_DESC"), @"key": @"oledTheme"},
             @{@"title": LOC(@"OLED_DARK_KEYBOARD"), @"desc": LOC(@"OLED_DARK_KEYBOARD_DESC"), @"key": @"oledKeyboard"},
-            @{@"title": LOC(@"LOW_CONTRAST"), @"desc": LOC(@"LOW_CONTRAST_DESC"), @"key": @"lowContrast"}
+            @{@"title": LOC(@"LOW_CONTRAST"), @"desc": LOC(@"LOW_CONTRAST_DESC"), @"key": @"lowContrast"},
+            @{@"title": @"Liquid Glass", @"desc": LOC(@"MM_LIQUID_GLASS_DESC"), @"key": @"liquidGlass"}
         ];
 
         NSDictionary *data = settingsData[indexPath.row];
@@ -63,8 +65,31 @@
         switchControl.onTintColor = [UIColor colorWithRed:30.0/255.0 green:150.0/255.0 blue:245.0/255.0 alpha:1.0];
         [switchControl addTarget:self action:@selector(toggleSwitch:) forControlEvents:UIControlEventValueChanged];
         switchControl.tag = indexPath.row;
-        switchControl.on = [YTMUltimateDict[data[@"key"]] boolValue];
+        BOOL storedValue = [YTMUltimateDict[data[@"key"]] boolValue];
+        if ([data[@"key"] isEqualToString:@"liquidGlass"]) {
+            Class glassClass = NSClassFromString(@"UIGlassEffect");
+            BOOL supportsLiquidGlass = glassClass && [glassClass respondsToSelector:NSSelectorFromString(@"effectWithStyle:")];
+            switchControl.enabled = supportsLiquidGlass;
+            switchControl.on = storedValue && supportsLiquidGlass;
+            if (!supportsLiquidGlass) {
+                cell.detailTextLabel.text = LOC(@"MM_LIQUID_GLASS_UNSUPPORTED");
+            }
+        } else {
+            switchControl.on = storedValue;
+        }
         cell.accessoryView = switchControl;
+        cell.backgroundColor = UIColor.clearColor;
+        cell.contentView.backgroundColor = UIColor.clearColor;
+        cell.backgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(5, 0, 5, 0)
+                                                                 cornerRadius:14.0
+                                                                fallbackColor:[UIColor colorWithWhite:1.0 alpha:0.055]
+                                                               glassTintColor:nil
+                                                                  borderColor:[UIColor colorWithWhite:1.0 alpha:0.075]];
+        cell.selectedBackgroundView = [MaxMusicCardCell cardBackgroundViewWithInsets:UIEdgeInsetsMake(5, 0, 5, 0)
+                                                                         cornerRadius:14.0
+                                                                        fallbackColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.14]
+                                                                       glassTintColor:[UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.18]
+                                                                          borderColor:[UIColor colorWithRed:1.0 green:0.30 blue:0.38 alpha:0.28]];
     }
 
     return cell;
@@ -78,7 +103,8 @@
     NSArray *settingsData = @[
         @{@"key": @"oledTheme"},
         @{@"key": @"oledKeyboard"},
-        @{@"key": @"lowContrast"}
+        @{@"key": @"lowContrast"},
+        @{@"key": @"liquidGlass"}
     ];
 
     NSDictionary *data = settingsData[sender.tag];
@@ -87,6 +113,10 @@
 
     [YTMUltimateDict setObject:@([sender isOn]) forKey:data[@"key"]];
     [defaults setObject:YTMUltimateDict forKey:@"YTMUltimate"];
+    if ([data[@"key"] isEqualToString:@"liquidGlass"]) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"MaxMusicLiquidGlassChanged" object:nil];
+        [self.tableView reloadData];
+    }
 }
 
 @end
