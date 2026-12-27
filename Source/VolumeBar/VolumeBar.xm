@@ -58,8 +58,9 @@ static BOOL volumeBar = YTMU(@"YTMUltimateIsEnabled") && YTMU(@"volBar");
 %new
 - (void)updateVolBarVisibility {
     if (volumeBar) {
+        YTMWatchView *keptSelf = (YTMWatchView *)self;
         dispatch_async(dispatch_get_main_queue(), ^(void){
-            self.volumeBar.hidden = !(self.isExpanded && self.currentLayout == 2);
+            keptSelf.volumeBar.hidden = !(keptSelf.isExpanded && keptSelf.currentLayout == 2);
         });
     }
 }
