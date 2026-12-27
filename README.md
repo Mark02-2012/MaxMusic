@@ -102,3 +102,33 @@ MaxMusic is simply a fork of the original [YTMusicUltimate](https://github.com/D
 • Added a new tweak for the Last.fm Scrubbler feature, link here (REQUIRES LOGGING IN/CREATING A PERSONAL ACCOUNT TO USE THE APP)
 
 • Removed YouMusicPiP from my pre-compiled IPAs, but you can still integrate it by yourself with GitHub Actions</p>
+
+  * **1.4 (December 21 2026)**:
+  <p>• MaxMusic is now a literal fork of YTMusicUltimate, featuring a redesigned UI, optional Liquid Glass, additional functions, and other integrated tweaks
+
+• Added support for iOS 15 and 16 (IPA "MaxMusic_1.4_8.21.3")
+
+• Fixed playlist downloads
+
+• Removed last.fm (http://last.fm/), as it no longer works due to the requirement of a Premium version subscription
+
+• Provided the .deb file for jailbreak users as well</p>
+
+  * **1.5 (December 27 2026)**:
+  <p>• Added audio effects, allowing you to change the speed, bass, and reverb of songs. The button to access these settings is available in the player, miniplayer, and offline player. Selected effects are remembered across all areas, even after restarting the app
+
+• Added audio-only mode and SponsorBlock for podcasts
+
+• Added the ability to import phone audio files from the download section
+
+• Added a menu to choose the download location for songs (MaxMusic, Files, or Share)
+
+• Added Liquid Glass to the miniplayer
+
+• Fixed all types of crashes
+
+• Fixed the tab bar becoming extra large
+
+• Fixed overlapping buttons and text in the download section
+
+• Fixed a visual bug in MaxMusic settings</p>
