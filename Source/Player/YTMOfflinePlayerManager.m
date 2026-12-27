@@ -1,4 +1,5 @@
 #import "YTMOfflinePlayerManager.h"
+#import "../Headers/Localization.h"
 #import <AVFoundation/AVFoundation.h>
 
 NSString * const YTMOfflinePlayerStateDidChangeNotification = @"YTMOfflinePlayerStateDidChangeNotification";
@@ -36,6 +37,9 @@ BOOL gIsOfflineUpdatingNowPlayingInfo = NO;
 - (void)parseTrackMetadataForFile:(NSString *)fileName;
 - (void)handleItemDidPlayToEnd:(NSNotification *)notification;
 @end
+
+// Implemented in AudioEffects.x
+extern void MaxMusicAttachEffectsTap(AVPlayerItem *item);
 
 @implementation YTMOfflinePlayerManager
 
@@ -147,6 +151,7 @@ BOOL gIsOfflineUpdatingNowPlayingInfo = NO;
     
     AVPlayerItem *playerItem = [AVPlayerItem playerItemWithURL:fileURL];
     if (!playerItem) return;
+    MaxMusicAttachEffectsTap(playerItem); // bass and reverb for local files
     
     if (self.player) {
         [self removeTimeObserver];
@@ -367,7 +372,7 @@ BOOL gIsOfflineUpdatingNowPlayingInfo = NO;
         self.currentTitle = [[components subarrayWithRange:NSMakeRange(1, components.count - 1)] componentsJoinedByString:@" - "];
     } else {
         self.currentTitle = cleanName;
-        self.currentArtist = @"Offline Track";
+        self.currentArtist = LOC(@"MM_OFFLINE_TRACK");
     }
     
     self.currentArtwork = [self artworkForAudioName:fileName];

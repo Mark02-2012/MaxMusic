@@ -1,4 +1,6 @@
 #import "YTMOfflineMiniPlayerView.h"
+#import "../AudioButton.h"
+#import "../Headers/Localization.h"
 #import "YTMOfflinePlayerManager.h"
 
 @interface YTMOfflineMiniPlayerView ()
@@ -27,15 +29,17 @@
 }
 
 - (void)setupUI {
-    self.backgroundColor = [UIColor colorWithRed:20/255.0 green:20/255.0 blue:20/255.0 alpha:0.95];
-    self.layer.cornerRadius = 12;
+    self.backgroundColor = [UIColor colorWithRed:17/255.0 green:17/255.0 blue:20/255.0 alpha:0.98];
+    self.layer.cornerRadius = 18;
     self.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
     self.clipsToBounds = YES;
+    self.layer.borderWidth = 0.5;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     
     // Top progress line
     self.progressView = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
     self.progressView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.progressView.progressTintColor = [UIColor redColor];
+    self.progressView.progressTintColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0];
     self.progressView.trackTintColor = [[UIColor whiteColor] colorWithAlphaComponent:0.15];
     [self addSubview:self.progressView];
     
@@ -43,7 +47,7 @@
     self.artworkImageView = [[UIImageView alloc] init];
     self.artworkImageView.translatesAutoresizingMaskIntoConstraints = NO;
     self.artworkImageView.contentMode = UIViewContentModeScaleAspectFill;
-    self.artworkImageView.layer.cornerRadius = 6;
+    self.artworkImageView.layer.cornerRadius = 10;
     self.artworkImageView.clipsToBounds = YES;
     self.artworkImageView.backgroundColor = [UIColor colorWithWhite:0.2 alpha:1.0];
     [self addSubview:self.artworkImageView];
@@ -51,20 +55,22 @@
     // Labels stack / layout
     self.titleLabel = [[UILabel alloc] init];
     self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
+    self.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.titleLabel.textColor = [UIColor whiteColor];
     [self addSubview:self.titleLabel];
     
     self.artistLabel = [[UILabel alloc] init];
     self.artistLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.artistLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
-    self.artistLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.7];
+    self.artistLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.58];
     [self addSubview:self.artistLabel];
     
     // Play/Pause button
     self.playPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.playPauseButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.playPauseButton.tintColor = [UIColor whiteColor];
+    self.playPauseButton.backgroundColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:0.95];
+    self.playPauseButton.layer.cornerRadius = 16;
     [self.playPauseButton addTarget:self action:@selector(didTapPlayPause) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:self.playPauseButton];
     
@@ -72,9 +78,16 @@
     self.nextButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.nextButton.translatesAutoresizingMaskIntoConstraints = NO;
     self.nextButton.tintColor = [UIColor whiteColor];
+    self.nextButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
+    self.nextButton.layer.cornerRadius = 16;
     [self.nextButton setImage:[UIImage systemImageNamed:@"forward.fill"] forState:UIControlStateNormal];
     [self.nextButton addTarget:self action:@selector(didTapNext) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:self.nextButton];
+
+    MMAudioButton *effectsButton = [MMAudioButton effectsButton];
+    effectsButton.translatesAutoresizingMaskIntoConstraints = NO;
+    effectsButton.tag = 0x4D4D4660;
+    [self addSubview:effectsButton];
     
     // Tap gesture on self to expand
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(didTapSelf:)];
@@ -107,12 +120,16 @@
         
         // Title
         [self.titleLabel.leadingAnchor constraintEqualToAnchor:self.artworkImageView.trailingAnchor constant:12],
-        [self.titleLabel.trailingAnchor constraintEqualToAnchor:self.playPauseButton.leadingAnchor constant:-8],
+        [[self viewWithTag:0x4D4D4660].trailingAnchor constraintEqualToAnchor:self.playPauseButton.leadingAnchor constant:-4],
+        [[self viewWithTag:0x4D4D4660].centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [[self viewWithTag:0x4D4D4660].widthAnchor constraintEqualToConstant:32],
+        [[self viewWithTag:0x4D4D4660].heightAnchor constraintEqualToConstant:32],
+        [self.titleLabel.trailingAnchor constraintEqualToAnchor:[self viewWithTag:0x4D4D4660].leadingAnchor constant:-4],
         [self.titleLabel.topAnchor constraintEqualToAnchor:self.artworkImageView.topAnchor constant:4],
         
         // Artist
         [self.artistLabel.leadingAnchor constraintEqualToAnchor:self.artworkImageView.trailingAnchor constant:12],
-        [self.artistLabel.trailingAnchor constraintEqualToAnchor:self.playPauseButton.leadingAnchor constant:-8],
+        [self.artistLabel.trailingAnchor constraintEqualToAnchor:[self viewWithTag:0x4D4D4660].leadingAnchor constant:-4],
         [self.artistLabel.bottomAnchor constraintEqualToAnchor:self.artworkImageView.bottomAnchor constant:-4]
     ]];
 }
@@ -129,8 +146,8 @@
         
         if (manager.currentFileName.length > 0 || manager.currentTitle.length > 0) {
             self.hidden = NO;
-            self.titleLabel.text = manager.currentTitle ?: @"Offline Track";
-            self.artistLabel.text = manager.currentArtist ?: @"Artist";
+            self.titleLabel.text = manager.currentTitle ?: LOC(@"MM_OFFLINE_TRACK");
+            self.artistLabel.text = manager.currentArtist ?: LOC(@"MM_ARTIST");
             self.artworkImageView.image = manager.currentArtwork ?: [UIImage systemImageNamed:@"music.note"];
             
             NSString *iconName = manager.isPlaying ? @"pause.fill" : @"play.fill";
@@ -187,3 +204,4 @@
 }
 
 @end
+
