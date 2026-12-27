@@ -34,7 +34,7 @@ Download the ready deb file from my [Telegram channel](https://t.me/Mark02worksh
 * **Sideloading:**
 You can find pre-built IPAs in my [Telegram channel](https://t.me/Mark02workshop_official), but can also build one yourself, keep reading:
 
-## How to build a YTMusicUltimate and MaxMusic IPA by yourself using Github actions
+## How to build a MaxMusic IPA by yourself using Github actions
 
 >[!NOTE]
 >If this is your first time here, start from step 1.
