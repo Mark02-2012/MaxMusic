@@ -34,37 +34,46 @@
 - (void)setAccountMenuUpperButtons:(id)arg1 lowerButtons:(id)arg2 {
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24, 24)];
     UIImage *icon = [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull rendererContext) {
-        UIImage *flameImage = [UIImage systemImageNamed:@"flame"];
+        UIImage *flameImage = [UIImage systemImageNamed:@"waveform"];
         UIView *imageView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 24, 24)];
         UIImageView *flameImageView = [[UIImageView alloc] initWithImage:flameImage];
         flameImageView.contentMode = UIViewContentModeScaleAspectFit;
         flameImageView.clipsToBounds = YES;
-        flameImageView.tintColor = [UIColor redColor];
+        flameImageView.tintColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0];
         flameImageView.frame = imageView.bounds;
 
         [imageView addSubview:flameImageView];
         [imageView.layer renderInContext:rendererContext.CGContext];
     }];
 
-    //Create the YTMusicUltimate button
-    YTMAccountButton *button = [[%c(YTMAccountButton) alloc] initWithTitle:@"YTMusicUltimate" identifier:@"ytmult" icon:icon actionBlock:^(BOOL arg4) {
-        //Push YTMusicUltimate view controller.
+    // Create the MaxMusic settings entry. The block may run after this menu view is gone.
+    __weak YTMAvatarAccountView *weakSelf = (YTMAvatarAccountView *)self;
+    YTMAccountButton *button = [[%c(YTMAccountButton) alloc] initWithTitle:@"MaxMusic" identifier:@"ytmult" icon:icon actionBlock:^(BOOL arg4) {
+        // Open MaxMusic settings.
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[[YTMUltimateSettingsController alloc] init]];
         [nav setModalPresentationStyle: UIModalPresentationFullScreen];
-        [self._viewControllerForAncestor presentViewController:nav animated:YES completion:nil];
+        UIViewController *presenter = weakSelf._viewControllerForAncestor;
+        if (presenter == nil) {
+            for (UIWindow *window in UIApplication.sharedApplication.windows) {
+                if (window.isKeyWindow) presenter = window.rootViewController;
+            }
+            while (presenter.presentedViewController != nil) presenter = presenter.presentedViewController;
+        }
+        [presenter presentViewController:nav animated:YES completion:nil];
     }];
 
-    button.tintColor = [UIColor redColor];
+    button.tintColor = [UIColor colorWithRed:1.0 green:0.18 blue:0.27 alpha:1.0];
 
     //Add our custom button to the list.
     NSMutableArray *arrDown = [[NSMutableArray alloc] init];
-    [arrDown addObjectsFromArray:arg2];
+    if ([arg2 isKindOfClass:NSArray.class]) [arrDown addObjectsFromArray:arg2];
     [arrDown addObject:button];
 
     //Remove the subscribe to premium button on old versions
     NSMutableArray *arrUp = [[NSMutableArray alloc] init];
     for (YTMAccountButton *yt_button in arg1) {
-        if (![[yt_button.titleLabel text] containsString:@"Premium"]) {
+        if (![yt_button respondsToSelector:@selector(titleLabel)] ||
+            ![[yt_button.titleLabel text] containsString:@"Premium"]) {
             [arrUp addObject:yt_button];
         }
     }
@@ -98,9 +107,10 @@
     }
 
     YTMLightweightMessageCell *msgCell = (YTMLightweightMessageCell *)self.delegate;
-    YTIMessageRenderer *renderer = [msgCell valueForKey:@"_renderer"];
+    YTIMessageRenderer *renderer = nil;
+    @try { renderer = [msgCell valueForKey:@"_renderer"]; } @catch (__unused NSException *exception) {}
 
-    if (renderer.icon.iconType != 187) {
+    if (![renderer respondsToSelector:@selector(icon)] || renderer.icon.iconType != 187) {
         return %orig;
     }
 
@@ -112,3 +122,4 @@
 %ctor {
     %init(SettingsPage);
 }
+

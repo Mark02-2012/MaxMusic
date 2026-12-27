@@ -172,11 +172,11 @@ static int YTMUint(NSString *key) {
 
 %hook YTMQueueConfig
 - (BOOL)noVideoModeEnabledForMusic {
-	return YTMUint(@"audioVideoMode") == 0 ? YES : %orig;
+	return (YTMU(@"audioOnlyMode") || YTMUint(@"audioVideoMode") == 0) ? YES : %orig;
 }
 
 - (BOOL)noVideoModeEnabledForPodcasts {
-	return YTMUint(@"audioVideoMode") == 0 ? YES : %orig;
+	return (YTMU(@"audioOnlyMode") || YTMUint(@"audioVideoMode") == 0) ? YES : %orig;
 }
 %end
 
@@ -186,17 +186,17 @@ static int YTMUint(NSString *key) {
 }
 
 - (BOOL)noVideoModeEnabledForMusic {
-	return YTMUint(@"audioVideoMode") == 0 ? YES : %orig;
+	return (YTMU(@"audioOnlyMode") || YTMUint(@"audioVideoMode") == 0) ? YES : %orig;
 }
 
 - (BOOL)noVideoModeEnabledForPodcasts {
-	return YTMUint(@"audioVideoMode") == 0 ? YES : %orig;
+	return (YTMU(@"audioOnlyMode") || YTMUint(@"audioVideoMode") == 0) ? YES : %orig;
 }
 %end
 
 %hook YTQueueController
 - (BOOL)noVideoModeEnabled:(id)arg1 {
-	return YTMUint(@"audioVideoMode") == 0 ? YES : %orig;
+	return (YTMU(@"audioOnlyMode") || YTMUint(@"audioVideoMode") == 0) ? YES : %orig;
 }
 - (BOOL)isAudioVideoModeSupportedForVideo:(id)video { return YTMU(@"YTMUltimateIsEnabled") ?: %orig; }
 %end

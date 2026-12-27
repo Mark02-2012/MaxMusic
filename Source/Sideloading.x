@@ -198,8 +198,17 @@ static NSString *accessGroupID() {
     return %orig;
 }
 - (id)objectForInfoDictionaryKey:(NSString *)key {
-    if ([key isEqualToString:@"CFBundleIdentifier"])
+    if ([key isEqualToString:@"CFBundleIdentifier"]) {
+        // Only the app's own code (Google sign-in etc.) may see the App Store id. System frameworks
+        // need the real one, otherwise "Now Playing" cannot reopen the sideloaded app.
+        Dl_info info = {0};
+        NSArray *addresses = [NSThread callStackReturnAddresses];
+        if (self != NSBundle.mainBundle || addresses.count < 2 ||
+            dladdr((void *)[addresses[1] longLongValue], &info) == 0 || info.dli_fname == NULL ||
+            ![[NSString stringWithUTF8String:info.dli_fname] hasPrefix:NSBundle.mainBundle.bundlePath])
+            return %orig;
         return YT_BUNDLE_ID;
+    }
     if ([key isEqualToString:@"CFBundleDisplayName"])
         return YT_NAME;
     if ([key isEqualToString:@"CFBundleName"])
@@ -273,11 +282,12 @@ BOOL isFirstTime = YES;
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
     if (isFirstTime) {
+        SFAuthenticationViewController *keptSelf = (SFAuthenticationViewController *)self;
         InitWorkaround *workaround = [[InitWorkaround alloc] init];
         workaround.completion = ^{
-            [self dismissViewControllerAnimated:YES completion:^{
-                if ([self respondsToSelector:@selector(remoteViewControllerWillDismiss:)]) {
-                    [self performSelector:@selector(remoteViewControllerWillDismiss:)];
+            [keptSelf dismissViewControllerAnimated:YES completion:^{
+                if ([keptSelf respondsToSelector:@selector(remoteViewControllerWillDismiss:)]) {
+                    [keptSelf performSelector:@selector(remoteViewControllerWillDismiss:)];
                 }
                 YTAlertView *alertView = [%c(YTAlertView) infoDialog];
                 alertView.title = LOC(@"WARNING");

@@ -48,7 +48,7 @@ static BOOL YTMU(NSString *key) {
 
     if (YTMU(@"YTMUltimateIsEnabled") && YTMU(@"hideFilterButton")) {
         if (sortFilterButton != nil) {
-            [sortFilterButton removeFromSuperview];
+            sortFilterButton.hidden = YES;
         }
     }
 }

@@ -217,8 +217,8 @@
 %new
 
 - (void)ytmu_pauseOnlinePlayer {
+    id playerObj = (id)self; // strong: keeps the player alive until the block runs
     dispatch_async(dispatch_get_main_queue(), ^{
-        id playerObj = (id)self;
 
         if ([playerObj respondsToSelector:@selector(pause)]) {
             [playerObj performSelector:@selector(pause)];
