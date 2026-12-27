@@ -1,6 +1,6 @@
   {
     "minVersion": "0.1",
-    "headerImage": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/refs/heads/main/Resources/banner.png",
+    "headerImage": "https://raw.githubusercontent.com/Mark02-2012/MaxMusic/beta/Resources/banner.png",
     "class": "DepictionTabView",
     "tintColor": "#E36678",
     "tabs": [
@@ -9,13 +9,13 @@
                 {
                     "class": "DepictionSubheaderView",
                     "useBottomMargin": false,
-                    "title": "YTMusicUltimate",
+                    "title": "MaxMusic",
                     "useBoldText": true
                 },
                 {
                     "useSpacing": true,
                     "class": "DepictionMarkdownView",
-                    "markdown": "The best tweak for YouTube Music iOS"
+                    "markdown": "MaxMusic customizes YouTube Music with offline track and playlist downloads."
                 },
                 {
                     "spacing": 8,
@@ -25,23 +25,23 @@
                     "screenshots": [
                         {
                             "accessibilityText": "Screenshot0",
-                            "url": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/refs/heads/main/Resources/scrn1.png"
+                            "url": "https://raw.githubusercontent.com/Mark02-2012/MaxMusic/beta/Resources/scrn1.png"
                         },
                         {
                             "accessibilityText": "Screenshot1",
-                            "url": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/refs/heads/main/Resources/scrn2.png"
+                            "url": "https://raw.githubusercontent.com/Mark02-2012/MaxMusic/beta/Resources/scrn2.png"
                         },
                         {
                             "accessibilityText": "Screenshot2",
-                            "url": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/refs/heads/main/Resources/scrn3.png"
+                            "url": "https://raw.githubusercontent.com/Mark02-2012/MaxMusic/beta/Resources/scrn3.png"
                         },
                         {
                             "accessibilityText": "Screenshot3",
-                            "url": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/refs/heads/main/Resources/scrn4.png"
+                            "url": "https://raw.githubusercontent.com/Mark02-2012/MaxMusic/beta/Resources/scrn4.png"
                         },
                         {
                             "accessibilityText": "Screenshot4",
-                            "url": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/refs/heads/main/Resources/scrn5.png"
+                            "url": "https://raw.githubusercontent.com/Mark02-2012/MaxMusic/beta/Resources/scrn5.png"
                         }
                     ],
                     "itemSize": "{160, 275.41333333333336}",
@@ -49,7 +49,7 @@
                     "itemCornerRadius": 6
                 },
                 {
-                    "markdown": "### Features:\n- Download audios, cover images\n- Remove ads\n- Background playback\n- Interface customization: Remove tabs or other elements, enable OLED mode\n- Player settings: Modify player elements, default playback mode\n- Built-in SponsorBlock\n- And much, much more\n\n*YouTube Music Ultimate preferences can be found under YouTube Music settings*",
+                    "markdown": "### Features:\n- Download individual tracks and playlists for offline playback\n- Save cover images and organize downloads into playlists\n- Remove ads and enable background playback\n- Customize the interface, player, and navigation\n- Built-in SponsorBlock\n\n*MaxMusic preferences can be found under YouTube Music settings*\n\n### Links:\n- [GitHub profile](https://github.com/Mark02-2012)\n- [MaxMusic repository](https://github.com/Mark02-2012/MaxMusic)\n- [Telegram channel](https://t.me/Mark02workshop_official)",
                     "class": "DepictionMarkdownView",
                     "useBottomMargin": false,
                     "title": "markdown-description",
@@ -63,7 +63,7 @@
                     "class": "DepictionSpacerView"
                 },
                 {
-                    "text": "dayanch96 & ginsu",
+                    "text": "Mark02-2012 · upstream: dayanch96 & ginsu",
                     "class": "DepictionTableTextView",
                     "title": "Developers"
                 },
