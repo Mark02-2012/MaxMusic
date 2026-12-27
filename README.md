@@ -1,10 +1,4 @@
-[YTMU+Latest]: https://github.com/Mark02-2012/MaxMusic/releases/download/MaxMusic_9.37.2_2.4.1_(93)/MaxMusic_2.4.1_9.37.2.ipa
-
-[YTMUlatest]: https://github.com/Mark02-2012/MaxMusic/releases/download/YTMU_9.37.2_2.4.1_(95)/YTMusicUltimate_2.4.1_9.37.2.ipa
-
-[YTMU+no-YMP]: https://github.com/Mark02-2012/MaxMusic/releases/download/MaxMusic_9.37.2_2.4.1_(94)/MaxMusic_no_YMP_2.4.1_9.37.2.ipa
-
-<h1 p align="center">MaxMusic (ex YTMUltimate+)</h1>
+<h1 p align="center">MaxMusic)</h1>
    
 <p align="center">
 <td><img src="Resources/IMG_5914.png" width=500
@@ -15,7 +9,7 @@
 </p>
 
 <p align="center">
-The best fork of <a href="https://github.com/dayanch96/YTMusicUltimate">YTMusicUltimate</a> that adds more tweaks and more customizzation for downloaded songs for the YouTube Music app on iOS.
+The best fork of <a href="https://github.com/dayanch96/YTMusicUltimate">YTMusicUltimate</a> that adds more features and customizzations for the YouTube Music app on iOS.
 
 <h2 p align="center">Disclaimer</h2>
 <p align="center">
@@ -29,15 +23,13 @@ The best fork of <a href="https://github.com/dayanch96/YTMusicUltimate">YTMusicU
    <a href="#so-what-is-maxmusic">More info about MaxMusic</a>
 
 ## Bug reporting
-**In the repo may be some issues, so please report any issue in the [Issues](https://github.com/Mark02-2012/MaxMusic/issues) section.**
+**In the mod may be some issues, so please report any issue in the [Issues](https://github.com/Mark02-2012/MaxMusic/issues) section.**
 
 
 ## Download Links
 
-* **Jailbreak (Only YTMusicUltimate) DEPRECATED, WILL FIX:**
-Add __[https://ginsu.dev/repo](https://ginsu.dev/repo)__ to your favorite installer and download latest version from __[Releases](https://github.com/ginsudev/YTMusicUltimate/releases)__ page.
-
-(arm.deb version for Rootful and arm64.deb version for Rootless devices)
+* **Jailbreak:**
+Download the ready deb file from my [Telegram channel](https://t.me/Mark02workshop_official) or create it by yourself with GitHub Actions, with the Generate Deb File workflow, keep reading for istructions:
 
 * **Sideloading:**
 You can find pre-built IPAs in my [Telegram channel](https://t.me/Mark02workshop_official), but can also build one yourself, keep reading:
@@ -49,9 +41,9 @@ You can find pre-built IPAs in my [Telegram channel](https://t.me/Mark02workshop
 >
 >If you already forked my repository and built an IPA before, skip steps 1 and 2. Instead, click on the "Sync fork" button to get the latest version of the tweaks and continue through step 3.
 
-1. Fork this repository using the fork button on the top right.
+1. [Fork this repository](https://github.com/Mark02-2012/MaxMusic/fork) using this link or the fork button on the top right.
 2. On your forked repository, go to Repository Settings > Actions, enable Read and Write permissions.
-3. Go to the Actions tab on your forked repo, click on "Build and Release YTMusicUltimate and MaxMusic" located on the left side. Click "Run workflow" button located on the right side.
+3. Go to the Actions tab on your forked repo, click on "Build and Release MaxMusic" located on the left side. Click "Run workflow" button located on the right side.
 4. Find a decrypted YTMusic .ipa file (read [this](#how-to-find-decrypted-youtube-music-ipas) if you don't know where to find one) and upload it to a file provider (filebin.net, Dropbox or catbox.moe is recommended; IF YOU USED DROPBOX, YOU HAVE TO CHANGE THE FINAL PART OF THE LINK FROM dl=0 TO dl=1). Paste the url to the necessary field, select the extra tweaks you want and click "Run workflow".
 5. Wait for the build to finish. You can download the tweaked IPA from the releases section of your forked repo. (If you can't find the releases section, go to your forked repo and add /releases to the url. i.e github.com/user/YTMUltimatePLUS/releases)
 
@@ -79,7 +71,7 @@ You can find pre-built IPAs in my [Telegram channel](https://t.me/Mark02workshop
 If the github action works and you cannot find where you can download the result, you need to add /releases to the url of your forked repository. It'll probably look like this: https://github.com/YOURUSERNAME/YTMUltimatePLUS/releases, don't forget to replace the YOURUSERNAME part with your username on GitHub. It may seem invisible but if the github action is successful, IPA will be there as a draft relelase.
 
 ## So.. What is MaxMusic
-MaxMusic is simply a fork of the original [YTMusicUltimate](https://github.com/Dayanch96/YTMusicUltimate) by [Dayanch96](https://github.com/Dayanch96), but with more integrated tweaks and with custom downloads features.
+MaxMusic is simply a fork of the original [YTMusicUltimate](https://github.com/Dayanch96/YTMusicUltimate) by [Dayanch96](https://github.com/Dayanch96), but with more features and a really cool UI.
 
 ## MaxMusic versions changelog
  * **1.0 (May 29 2026)**:
