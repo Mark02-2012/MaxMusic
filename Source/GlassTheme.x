@@ -1,3 +1,7 @@
+// Portions adapted from YTMACE (https://github.com/itzzace/ytmace)
+// Copyright (c) 2026 YTMACE contributors - MIT License
+// Full text: THIRD_PARTY_LICENSES.md
+
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <math.h>
