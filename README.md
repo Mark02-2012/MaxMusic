@@ -126,6 +126,6 @@ MaxMusic is simply a fork of the original [YTMusicUltimate](https://github.com/D
 • Fixed a visual bug in MaxMusic settings</p>
 
 ## Contributors
-- [itzzace](https://github.com/itzzace): Part of the code (the liquid glass part) is inspired from [YTMACE](https://github.com/itzzace/ytmace)
+- [itzzace](https://github.com/itzzace): part of the code (the liquid glass) is adapted from [YTMACE](https://github.com/itzzace/ytmace), MIT License, see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
 - [coolgamer1234007](https://github.com/coolgamer1234007): Tester
 - will add other contributors soon
